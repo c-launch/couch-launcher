@@ -8,8 +8,11 @@
 //     The game is only paused once one of the launcher's own windows really is in front, and it
 //     is woken the moment that stops being true.
 //  2. The guide shown over a game really has the screen. If the game keeps it (or takes it back,
-//     however late), the game steps aside and the guide opens on the launcher's own screen. If
-//     you went to another program instead, the guide gets out of the way.
+//     however late), the guide stays over the game without needing the screen (a "quiet" guide:
+//     the controller reaches it through the app core, nothing is minimized, the display mode isn't
+//     touched) when that is possible for this game; when it isn't, the game steps aside and the
+//     guide opens on the launcher's own screen. If you went to another program instead, the
+//     guide gets out of the way.
 //  3. A game that is handed the screen back really gets it. If the launcher is still in front a
 //     moment later it asks again, and as a last resort the launcher minimizes itself (which
 //     hands the screen to the game without touching the game at all).
@@ -24,17 +27,21 @@ const T = {
   EARLY: 1500,        // just after the guide opens, whatever is in front is taken to be the game
   HOLD_OFF: 2000,     // no pausing for this long after the game is handed the screen
   PAUSE_RETRY: 5000,  // a pause that paused nothing isn't tried again sooner than this
+  PASSIVE_LOST: 500,  // the quiet guide shown and the launcher (not the game) in front this long: the game isn't where it was
   EXPECT_FIRST: 250, EXPECT_NEXT: 450, EXPECT_TRIES: 2, EXPECT_FOR: 4000
 };
 
 // d: { now(), self, foreground() -> {hwnd, pid} | null,
 //      game() -> null | { pids: [], hwnds: [], pausable: bool },
-//      overlay() -> null | { hwnd, openedAt }   (only while the guide is shown over a game)
+//      overlay() -> null | { hwnd, openedAt, passive }   (only while the guide is shown over a game;
+//                                                          passive: the quiet one, shown without the screen)
 //      launcherShown() -> bool                  (the main window: visible and not minimized)
 //      isPaused(), isPausedPid(pid), pause() -> Promise, resume(),
-//      stepAside(), dropOverlay(), focusGame(hwnd), minimizeLauncher() }
+//      stepAside(), dropOverlay(), focusGame(hwnd), minimizeLauncher(),
+//      stayOver() -> bool   (optional: the game kept the screen; true = the guide went quiet and stays over it)
+//      passiveLost()        (optional: the quiet guide can't stay over the game after all) }
 function createFocusGuard(d) {
-  let frontSince = 0, awaySince = 0, keptSince = 0, noPauseUntil = 0, pauseRetryAt = 0;
+  let frontSince = 0, awaySince = 0, keptSince = 0, lostSince = 0, noPauseUntil = 0, pauseRetryAt = 0;
   let pausing = false, expect = null;
   const safe = (fn, ...a) => { try { return fn(...a); } catch (_) { return undefined; } };
   const front = () => safe(d.foreground) || null;
@@ -52,7 +59,7 @@ function createFocusGuard(d) {
   function tick() {
     const t = d.now(), g = safe(d.game);
     if (!g) {
-      frontSince = awaySince = keptSince = 0; expect = null;
+      frontSince = awaySince = keptSince = lostSince = 0; expect = null;
       if (safe(d.isPaused)) safe(d.resume); // nothing is left frozen once the game is gone
       return;
     }
@@ -84,9 +91,19 @@ function createFocusGuard(d) {
       if (!keptSince) keptSince = t;
       const dt = t - keptSince;
       const gameish = gameFront || t - (ov.openedAt || 0) < T.EARLY;
-      if (gameish && dt >= T.KEPT_AFTER) { keptSince = 0; expect = null; safe(d.stepAside); }
+      if (gameish && dt >= T.KEPT_AFTER) {
+        keptSince = 0; expect = null;
+        // The quiet guide is made for a game that keeps the screen: nothing to do. The other one tries
+        // to become it first; only when that isn't possible for this game does the game step aside.
+        if (!ov.passive && !safe(d.stayOver)) safe(d.stepAside);
+      }
       else if (!gameish && dt >= T.DROP_AFTER) { keptSince = 0; safe(d.dropOverlay); }
     } else keptSince = 0;
+    // The quiet guide has no screen of its own: with the launcher in front instead, the game has gone.
+    if (ov && ov.passive && ours && fg.hwnd !== ov.hwnd) {
+      if (!lostSince) lostSince = t;
+      else if (t - lostSince >= T.PASSIVE_LOST) { lostSince = 0; expect = null; safe(d.passiveLost); }
+    } else lostSince = 0;
 
     // 3. the game was handed the screen: did it get it?
     if (expect) {

@@ -9,7 +9,7 @@ Object.defineProperty(process, 'platform', { value: 'win32' });
 const UD = path.join(TMP, 'userData');
 const GDIR = 'C:\\Games\\GTA V';
 const handlers = {}, shortcuts = {}, wins = [];
-const world = { fg: null, allowFocus: true, calls: [], paused: new Set(), minimized: new Set() };
+const world = { fg: null, allowFocus: true, calls: [], paused: new Set(), minimized: new Set(), opened: [], paths: [], gone: new Set(), padRoute: true, newWin: 0 };
 let nextH = 1000;
 
 const app = new EventEmitter();
@@ -21,7 +21,7 @@ class BW extends EventEmitter {
     this.webContents = Object.assign(new EventEmitter(), { send: (ch) => { this.sent = (this.sent || []).concat(ch); }, setWindowOpenHandler() {}, isLoading: () => false, getURL: () => 'file://x/index.html', executeJavaScript: async () => '{}', capturePage: async () => ({ toPNG: () => Buffer.alloc(0) }) });
     setTimeout(() => this.emit('ready-to-show'), 5); }
   loadFile(f) { this.file = String(f); setTimeout(() => this.webContents.emit('did-finish-load'), 5); return Promise.resolve(); } loadURL() { return Promise.resolve(); }
-  showInactive() { this.visible = true; }
+  showInactive() { this.visible = true; } setFocusable(v) { this.focusable = v; }
   show() { this.visible = true; this.min = false; } hide() { this.visible = false; if (world.fg && world.fg.hwnd === this.h) world.fg = wins[0].visible && !wins[0].min && wins[0] !== this ? { hwnd: wins[0].h, pid: process.pid } : world.under; }
   focus() {} isFocused() { return !!world.fg && world.fg.hwnd === this.h; }
   isMinimized() { return this.min; } isDestroyed() { return false; } setBounds() {} setAlwaysOnTop() {} setFullScreen() {} isFullScreen() { return true; }
@@ -32,7 +32,7 @@ class BW extends EventEmitter {
 const display = { id: 1, bounds: { x: 0, y: 0, width: 1920, height: 1080 }, workArea: { x: 0, y: 0, width: 1920, height: 1040 }, scaleFactor: 1 };
 const electron = { app, BrowserWindow: BW,
   ipcMain: { handle(ch, fn) { handlers[ch] = (...a) => fn({}, ...a); }, on() {} },
-  shell: { openExternal: async () => {}, openPath: async () => '' }, globalShortcut: { register: (k, fn) => { shortcuts[k] = fn; return true; }, unregisterAll() {} },
+  shell: { openExternal: async (u) => { world.opened.push(String(u)); }, openPath: async (f) => { world.paths.push(String(f)); return ''; } }, globalShortcut: { register: (k, fn) => { shortcuts[k] = fn; return true; }, unregisterAll() {} },
   Menu: { setApplicationMenu() {}, buildFromTemplate: (t) => t }, safeStorage: { isEncryptionAvailable: () => false }, dialog: {},
   screen: Object.assign(new EventEmitter(), { getAllDisplays: () => [display], getPrimaryDisplay: () => display, getDisplayMatching: () => display, dipToScreenRect: (w, r) => r, screenToDipRect: (w, r) => r }),
   nativeTheme: {}, Notification: class { static isSupported() { return false; } show() {} }, clipboard: { readText: () => '', writeText() {} }, powerSaveBlocker: { start() {} } };
@@ -52,15 +52,17 @@ const SRC = path.join(UD, 'update', 'src');
 fs.mkdirSync(path.join(UD, 'update'), { recursive: true });
 fs.cpSync(path.join(ROOT, 'src'), SRC, { recursive: true });
 fs.writeFileSync(path.join(UD, 'update', 'version.json'), JSON.stringify({ version: '999.0.0' }));
+fs.writeFileSync(path.join(TMP, 'shortcut.lnk'), 'x');
 fs.writeFileSync(path.join(UD, 'library.json'), JSON.stringify({ games: [{ id: 'g1', title: 'Grand Theft Auto V', source: 'custom', launch: { type: 'exe', exe: '/bin/sleep' }, args: '120' },
   { id: 'g2', title: 'Gone Game', source: 'custom', launch: { type: 'exe', exe: '/nowhere/gone.exe' } },
   { id: 'g3', title: 'Quits At Once', source: 'custom', launch: { type: 'exe', exe: '/bin/true' } },
-  { id: 'g4', title: 'GTA V (Steam)', source: 'steam', launch: { type: 'url', url: 'steam://rungameid/271590', dir: GDIR } }], settings: { firstRun: false } }));
+  { id: 'g4', title: 'GTA V (Steam)', source: 'steam', launch: { type: 'url', url: 'steam://rungameid/271590', dir: GDIR } },
+  { id: 'g5', title: 'Shortcut Game', source: 'custom', launch: { type: 'open', path: path.join(TMP, 'shortcut.lnk') } }], settings: { firstRun: false } }));
 
 // the pretend Windows
 const GAME_H = 500;
 const w32 = new Proxy({
-  foreground: () => world.fg, hwndOf: (bw) => bw.h, exists: (h) => !!h, exclusiveFullScreen: () => false, isIconic: (h) => world.minimized.has(h), isZoomed: () => false,
+  foreground: () => world.fg, hwndOf: (bw) => bw.h, exists: (h) => !!h && !world.gone.has(h), exclusiveFullScreen: () => false, isIconic: (h) => world.minimized.has(h), isZoomed: () => false,
   minimize: (h) => { world.calls.push('minimize ' + h); world.minimized.add(h); if (world.fg && world.fg.hwnd === h) world.fg = null; },
   restore: (h) => { world.calls.push('restore ' + h); world.minimized.delete(h); },
   focus: (h) => { world.calls.push('focus ' + h); },
@@ -70,12 +72,12 @@ const w32 = new Proxy({
     const own = wins.find((x) => x.h === h);
     if (own ? world.allowFocus : world.allowGame) world.fg = { hwnd: h, pid: own ? process.pid : world.gamePid };
   },
-  placeBelow: () => true, rect: () => ({ x: 0, y: 0, width: 1920, height: 1080 }), windowOfPids: () => GAME_H, findAppWindow: () => null, frontInfo: () => null, dpiScale: () => 1
+  placeBelow: () => true, rect: () => ({ x: 0, y: 0, width: 1920, height: 1080 }), windowOfPids: () => world.newWin || GAME_H, findAppWindow: () => null, frontInfo: () => null, dpiScale: () => 1
 }, { get: (t, k) => (k in t ? t[k] : (k === 'isGentle' || k === 'isFrozen' ? undefined : () => null)), set: (t, k, v) => { t[k] = v; return true; } });
 require.cache[path.join(SRC, 'win32.js')] = { id: 'w', filename: path.join(SRC, 'win32.js'), loaded: true, exports: { createWin32: () => w32 } };
 // the controller reader: the test presses the buttons
 require.cache[path.join(SRC, 'hotkey.js')] = { id: 'h', filename: path.join(SRC, 'hotkey.js'), loaded: true, exports: {
-  createControllerWatcher: (o) => { world.ctl = o; return { start() {}, stop() {}, setGameRunning() {}, setJoin() {}, available: true, guide: true, xboxShareReadable: false, shareDebug: () => ({ xbox: [] }), learnShare: () => false, macDebug: () => ({}) }; },
+  createControllerWatcher: (o) => { world.ctl = o; return { start() {}, stop() {}, setGameRunning() {}, setJoin() {}, get available() { return world.padRoute !== false; }, guide: true, xboxShareReadable: false, shareDebug: () => ({ xbox: [] }), learnShare: () => false, macDebug: () => ({}) }; },
   loadXInput: () => { throw new Error('no XInput here'); }, readPads: () => [], padType: () => 'xbox' } };
 const padExt = () => (wins[0].sent || []).filter((ch) => ch === 'pad:ext').length;
 const press = async (n) => { for (let i = 0; i < (n || 5); i++) { world.ctl.onButtons(0x1000, 0, 0); await wait(20); world.ctl.onButtons(0, 0, 0); await wait(20); } };
@@ -179,6 +181,9 @@ global.__flowStarted = true;
   assert.ok(world.fg.hwnd === GAME_H && !world.paused.size, 'none of it touched the game');
 
   // 1) guide: it gets the screen, the game is paused
+  //    (steps 1-4: a PC where the app core can't read the controller for the guide, so the guide can't be
+  //    shown without the screen: the older, safe path. The quiet guide is tested further down.)
+  world.padRoute = false;
   world.calls.length = 0;
   shortcuts['Control+Alt+Home'](); await wait(1300);
   const ov = wins[1];
@@ -256,6 +261,102 @@ global.__flowStarted = true;
   while (Date.now() - tEnd < 12000) { await wait(500); if ((await handlers['game:status']()).value === null) { ended = true; break; } }
   assert.ok(ended && Date.now() - tEnd < 9500, 'the end was noticed in ' + (Date.now() - tEnd) + ' ms');
   ptable.delete(7004);
+  // 9) the quiet guide: when the game keeps the screen from the guide, the guide stays over it, without
+  //    the screen (nothing minimized, no focus or display change), and the controller reaches it through the
+  //    app core. Needs a controller route; without one, steps 1-4 above are what happens.
+  const sleepCount = () => { try { return require('child_process').execFileSync('pgrep', ['-f', 'sleep 120']).toString().trim().split('\n').filter(Boolean).length; } catch (_) { return 0; } };
+  const cnt = (w, ch) => (w.sent || []).filter((c) => c === ch).length;
+  const startG1 = async () => {
+    world.fg = { hwnd: win.h, pid: process.pid }; world.allowGame = true; world.gone.clear(); world.newWin = 0; world.minimized.clear(); world.paused.clear(); world.calls.length = 0;
+    const r = await handlers.launch('g1'); assert.ok(r.ok && !(r.value && r.value.resumed), 'started: ' + JSON.stringify(r));
+    const pid = Number(require('child_process').execFileSync('pgrep', ['-n', '-f', 'sleep 120']).toString().trim());
+    world.gamePid = pid; world.under = { hwnd: GAME_H, pid }; world.fg = world.under; win.emit('blur'); await wait(700);
+    assert.ok(world.calls.includes('focus ' + GAME_H), 'handed the screen: ' + world.calls);
+    return pid;
+  };
+  const stopG1 = async () => { try { require('child_process').execFileSync('pkill', ['-f', 'sleep 120']); } catch (_) { /* gone already */ } await wait(900); world.paused.clear(); world.minimized.clear(); };
+  world.padRoute = true;
+  let pid = await startG1();
+  const ov9 = wins[1];
+  // 9a) the guide first takes the screen (and the game is paused); the game takes it back: the guide stays, quiet
+  shortcuts['Control+Alt+Home'](); await wait(1300);
+  assert.ok(ov9.visible && world.fg.hwnd === ov9.h && world.paused.has(pid), '9a guide first has the screen, game paused: ' + world.calls);
+  world.calls.length = 0; world.fg = world.under; const launcherShown0 = cnt(win, 'overlay');
+  await wait(250); assert.ok(!world.paused.size, '9a woken at once');
+  await wait(1100);
+  assert.ok(ov9.visible && ov9.focusable === false, '9a the guide stays over the game, without taking the screen');
+  assert.ok(!world.calls.some((c) => /^(minimize|win\.minimize|restore)/.test(c)) && world.fg.hwnd === GAME_H && !world.paused.size && cnt(win, 'overlay') === launcherShown0,
+    '9a nothing minimized, the launcher not shown, the game in front and awake: ' + world.calls);
+  // the controller reaches the guide through the app core, not the launcher behind the game, and nothing is pulled to the front
+  world.calls.length = 0; const o0 = cnt(ov9, 'pad:ext'), l0 = padExt();
+  await press(6);
+  assert.ok(cnt(ov9, 'pad:ext') > o0 && padExt() === l0 && !world.calls.some((c) => c === 'force ' + win.h || c === 'force ' + ov9.h) && world.fg.hwnd === GAME_H,
+    '9a controller reaches the guide: ' + (cnt(ov9, 'pad:ext') - o0) + ' ' + world.calls);
+  // closing it (B): nothing is handed over or touched, the game never lost the screen
+  world.calls.length = 0;
+  await handlers['overlay:hide'](); await wait(500);
+  assert.ok(!ov9.visible && world.fg.hwnd === GAME_H && !world.paused.size && !world.calls.some((c) => /^(force|minimize|win\.minimize|restore|pause)/.test(c)), '9a closing touches nothing: ' + world.calls);
+  assert.ok(ov9.focusable !== false, '9a the next guide that does take the screen can have it again');
+  // 9b) the next time, for this game, it opens quiet at once: no trading the screen first; the same button closes it
+  world.calls.length = 0;
+  shortcuts['Control+Alt+Home'](); await wait(900);
+  assert.ok(ov9.visible && ov9.focusable === false && world.fg.hwnd === GAME_H && !world.paused.size && !world.calls.some((c) => /^(force|minimize|win\.minimize|restore|pause)/.test(c)), '9b opens quiet at once: ' + world.calls);
+  shortcuts['Control+Alt+Home'](); await wait(600);
+  assert.ok(!ov9.visible && world.fg.hwnd === GAME_H && !world.calls.some((c) => /^(minimize|win\.minimize|restore)/.test(c)), '9b the same button closes it: ' + world.calls);
+  // 9c) the quiet guide, and the launcher (not the game) ends up with the screen: the guide moves to the launcher's
+  //     own screen, and this game keeps using that from now on (as for exclusive full screen)
+  shortcuts['Control+Alt+Home'](); await wait(500); assert.ok(ov9.visible && ov9.focusable === false);
+  world.calls.length = 0; world.fg = { hwnd: win.h, pid: process.pid };
+  await wait(1700);
+  assert.ok(!ov9.visible && world.calls.includes('minimize ' + GAME_H) && cnt(win, 'overlay') > launcherShown0, '9c fell back to the launcher guide: ' + world.calls);
+  await handlers['game:resume'](); await wait(800);
+  assert.ok(world.fg.hwnd === GAME_H && !world.paused.size && world.calls.includes('restore ' + GAME_H), '9c Resume returns to the same game: ' + world.calls);
+  world.calls.length = 0; shortcuts['Control+Alt+Home'](); await wait(900);
+  assert.ok(world.calls.includes('minimize ' + GAME_H) && !ov9.visible, '9c remembered: the launcher guide from now on: ' + world.calls);
+  await handlers['game:resume'](); await wait(800); assert.ok(world.fg.hwnd === GAME_H);
+  await stopG1();
+
+  // 10) the guide opened while ANOTHER program is in front: that program is never taken for the game
+  pid = await startG1();
+  world.fg = { hwnd: 900, pid: 9999 };
+  shortcuts['Control+Alt+Home'](); await wait(700);
+  assert.ok(ov9.visible && ov9.focusable !== false, '10 a guide over another program takes the screen (nothing to be quiet about)');
+  world.calls.length = 0;
+  await handlers['overlay:hide'](); await wait(600);
+  assert.ok(world.calls.includes('force ' + GAME_H) && !world.calls.includes('force 900') && world.fg.hwnd === GAME_H, '10 closing returns to the game, not the other program: ' + world.calls);
+  world.fg = { hwnd: 900, pid: 9999 }; world.calls.length = 0;
+  shortcuts['Control+Alt+Home'](); await wait(300); world.fg = { hwnd: 900, pid: 9999 }; // it keeps the screen
+  await wait(1300);
+  assert.ok(!world.calls.includes('minimize 900') && !ov9.visible && world.calls.includes('minimize ' + GAME_H), '10 only the game is ever minimized: ' + world.calls);
+  await handlers['game:resume'](); await wait(800); assert.ok(world.fg.hwnd === GAME_H);
+  await stopG1();
+
+  // 11) Resume reuses a live game: asking to play the game that is running brings it back; never a second copy
+  pid = await startG1(); const copies = sleepCount(); assert.strictEqual(copies, 1);
+  world.fg = { hwnd: win.h, pid: process.pid }; world.minimized.add(GAME_H); world.calls.length = 0;
+  const dup1 = await handlers.launch('g1'); await wait(600);
+  const st1 = (await handlers['game:status']()).value;
+  assert.ok(dup1.ok && dup1.value.resumed === true && sleepCount() === copies && st1.gameId === 'g1' && st1.alive === true, '11a no second copy: ' + JSON.stringify(dup1) + ' ' + sleepCount());
+  assert.ok(world.calls.includes('restore ' + GAME_H) && world.fg.hwnd === GAME_H, '11a brought back to the front: ' + world.calls);
+  // the game made a new window (they do when the display mode changes): found again through its program
+  world.gone.add(GAME_H); world.newWin = 777; world.fg = { hwnd: win.h, pid: process.pid }; world.calls.length = 0;
+  assert.ok((await handlers['game:resume']()).ok); await wait(600);
+  assert.ok(world.calls.includes('force 777') && !world.calls.includes('win.minimize') && !world.calls.includes('force ' + GAME_H), '11b its new window: ' + world.calls);
+  await stopG1(); world.gone.clear(); world.newWin = 0;
+  // a store game that is still starting (its programs not found yet): Steam is not asked a second time
+  world.fg = { hwnd: win.h, pid: process.pid }; world.opened.length = 0;
+  assert.ok((await handlers.launch('g4')).ok); assert.strictEqual(world.opened.length, 1);
+  const st4 = (await handlers['game:status']()).value;
+  assert.ok(st4.alive === true && st4.canClose === false, '11c still starting counts as running: ' + JSON.stringify(st4));
+  const dup4 = await handlers.launch('g4');
+  assert.ok(dup4.ok && dup4.value.resumed === true && world.opened.length === 1, '11c not started twice: ' + JSON.stringify(dup4) + ' ' + world.opened);
+  // a shortcut the launcher can't follow has no sign of life once started: it can be started again
+  world.paths.length = 0;
+  const first5 = await handlers.launch('g5'); assert.ok(first5.ok, '11d first start: ' + JSON.stringify(first5));
+  const dup5 = await handlers.launch('g5');
+  assert.ok(dup5.ok && !(dup5.value && dup5.value.resumed) && world.paths.length === 2 && (await handlers['game:status']()).value.alive === false, '11d a shortcut can be started again: ' + JSON.stringify(dup5));
+  await handlers['launch:cancel'](); assert.strictEqual((await handlers['game:status']()).value, null, 'nothing left running after the section');
+
   // 7) virtual controllers only exist for the test in Settings or their emulator game
   assert.ok(await handlers['vpads:test']([0]) && vpad.running, 'the Settings test plugs them in');
   await wait(4600); assert.ok(vpad.running, 'and they stay while the test is open');

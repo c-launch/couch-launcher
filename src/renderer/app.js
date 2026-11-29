@@ -2125,6 +2125,12 @@
       if (st && st.canClose) { await switchTo(id, extra); return; }
       try { await api.cancelLaunch(); } catch (_) { /* ignore */ }
       S.playing = null;
+    } else {
+      // The app core may have this very game running while this screen doesn't know (it was reloaded): pick it
+      // up and go back to it, rather than starting it a second time.
+      let st = null;
+      try { st = await api.gameStatus(); } catch (_) { st = null; }
+      if (st && st.gameId === id && st.alive) { S.playing = { id, tracked: true, started: true, at: 0 }; resumeGame(); return; }
     }
     if (g.launch && g.launch.type === 'emu' && !(await setUpPlayers(g))) return; // cancelled on "Who's playing?"
     // Dolphin, RetroArch, DuckStation, PCSX2: offer the state saved when you last closed it.
@@ -2176,6 +2182,7 @@
       if (!S.playing) { try { await api.cancelLaunch(); } catch (_) { /* ignore */ } return; } // cancelled while it was starting
       if (S.playing.id !== id) return;
       S.playing.tracked = r.tracked;
+      if (r.resumed) { S.playing.started = true; closeLayer(layer); return; } // it was already running: brought back, not started again
       g.lastPlayed = Date.now();
       save();
     } catch (e) {
@@ -4713,7 +4720,12 @@
   (async () => { try { S.pads = await api.pads(); tickClock(); } catch (_) { /* not available */ } })();
   api.on('game:started', (p) => { if (S.playing && p && S.playing.id === p.gameId) S.playing.started = true; });
   api.on('update:found', (r) => { if (!S.playing && !(TVAPP && S.tvPlaying)) checkForUpdate(true, r); });
-  api.on('overlay', () => { suppressUntilRelease = true; setInput('pad'); openGuide({ fromGame: true }); });
+  api.on('overlay', (p) => {
+    // The guide opened on the launcher's own screen for a game. If this screen lost track of that game (it was
+    // reloaded), take it from the app core: Resume and Back then return to the game instead of leaving you here.
+    if (!S.playing && p && p.gameId) S.playing = { id: p.gameId, tracked: true, started: true, at: 0 };
+    suppressUntilRelease = true; setInput('pad'); openGuide({ fromGame: true });
+  });
   api.on('guide', () => { suppressUntilRelease = true; setInput('pad'); noteActivity(); if (idle) { closeIdle(); return; } toggleGuide(!!S.playing); });
   api.on('window:focus', () => {
     suppressUntilRelease = true;

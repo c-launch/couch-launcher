@@ -295,7 +295,7 @@ if (!app.requestSingleInstanceLock()) {
   // Windows: who really has the screen is checked several times a second while a game runs
   // (focusguard.js), so a frozen game is never left in front, the guide never sits over a game
   // that kept the screen, and a game handed the screen back really gets it.
-  let overlayOpenedAt = 0;
+  let overlayOpenedAt = 0, overlayPassive = false; // passive: the guide is shown without taking the screen from the game
   const guard = !w32 ? null : createFocusGuard({
     now: Date.now, self: process.pid,
     foreground: () => w32.foreground(),
@@ -303,12 +303,12 @@ if (!app.requestSingleInstanceLock()) {
       const r = running;
       if (!r || (tvPart && tvPart.playing) || (yt && yt.isShown())) return null;
       return {
-        pids: [r.child ? r.child.pid : 0, r.gamePid || 0].concat(r.pids || []).filter(Boolean),
+        pids: gamePids(r),
         hwnds: [r.backTo, r.gameHwnd].filter(Boolean),
         pausable: !!r.started && !r.closing && !r.protected && pauser.available && !(lib && lib.settings && lib.settings.pauseGame === false)
       };
     },
-    overlay: () => (overlayShown() ? { hwnd: w32.hwndOf(overlay), openedAt: overlayOpenedAt } : null),
+    overlay: () => (overlayShown() ? { hwnd: w32.hwndOf(overlay), openedAt: overlayOpenedAt, passive: overlayPassive } : null),
     launcherShown: () => !!(win && !win.isDestroyed() && win.isVisible() && !win.isMinimized()),
     isPaused: () => pauser.isPaused(),
     isPausedPid: (pid) => pauser.has(pid),
@@ -316,6 +316,10 @@ if (!app.requestSingleInstanceLock()) {
     // At once (a frozen game must not stay in front), and again after a pause still being set up.
     resume: () => { pauser.resumeAll(); pauser.resumeAfterPending(); },
     stepAside: () => { if (running) guideInLauncher(running); },
+    // The game kept the screen from the guide: the guide goes quiet and stays over the game when that
+    // is possible for this game (otherwise the game steps aside, above).
+    stayOver: () => stayOverGame(),
+    passiveLost: () => { const r = running; if (r) { r.noPassive = true; guideInLauncher(r); } },
     dropOverlay: () => hideOverlay(false),
     focusGame: (h) => { if (w32.exists(h)) w32.forceForeground(h); },
     minimizeLauncher: () => { if (running && win && !win.isDestroyed() && !win.isMinimized()) win.minimize(); }
@@ -378,29 +382,56 @@ if (!app.requestSingleInstanceLock()) {
     try { require('electron').nativeTheme.themeSource = ['macoslight', 'cleanslate'].includes(lib.settings.theme) ? 'light' : 'dark'; } catch (_) { /* older Electron */ }
   }
   const overlayShown = () => !!(overlay && !overlay.isDestroyed() && overlay.isVisible());
-  function showOverlay() {
+  // opts.passive: shown without taking the screen (the game keeps it: no focus change, nothing minimized, no
+  // display mode change). The controller then reaches the guide through the app core (feedPads: pad:ext),
+  // because a window that isn't in front isn't given the controller by Chromium.
+  function showOverlay(opts) {
+    const passive = !!(opts && opts.passive) && !MAC;
     if (!overlay || overlay.isDestroyed()) createOverlay();
     // Remember the window that had the screen (the game's own), to give it focus back after.
+    // Only the game's own window: a browser that happened to be in front is not "the game".
     if (w32 && running) {
-      try {
-        const fg = w32.foreground();
-        if (fg && fg.pid !== process.pid && !(overlay && !overlay.isDestroyed() && fg.hwnd === w32.hwndOf(overlay))) running.backTo = fg.hwnd;
-      } catch (_) { /* fine */ }
+      try { const fg = w32.foreground(); if (isGameWindow(running, fg)) running.backTo = fg.hwnd; } catch (_) { /* fine */ }
     }
     overlayOpenedAt = Date.now();
     if (guard) guard.cancelExpect();
+    setOverlayPassive(passive);
     overlay.setBounds(targetDisplay().bounds);
     overlay.webContents.send('overlay:open', { gameId: running ? running.gameId : null, canClose: canClose(), tv: tvPart && tvPart.playing ? tvPart.now() : null, yt: ytGuide });
     // Mac: the launcher steps aside (app.hide) when you go back to a game, and a hidden app's
     // windows don't show, so un-hide it first. macOS may not let it take focus from the game;
     // the guide still floats on top and reads the controller itself (pad:ext), so it works either way.
     if (MAC) { try { if (app.isHidden()) app.show(); } catch (_) { /* older Electron */ } }
-    overlay.show();
+    if (passive) overlay.showInactive(); else overlay.show();
     overlay.setAlwaysOnTop(true, 'screen-saver');
-    if (w32) w32.forceForeground(w32.hwndOf(overlay));
-    if (MAC) { try { overlay.moveTop(); } catch (_) { /* fine */ } app.focus({ steal: true }); }
-    overlay.focus();
+    if (passive) { try { overlay.moveTop(); } catch (_) { /* still on top */ } }
+    else {
+      if (w32) w32.forceForeground(w32.hwndOf(overlay));
+      if (MAC) { try { overlay.moveTop(); } catch (_) { /* fine */ } app.focus({ steal: true }); }
+      overlay.focus();
+    }
     setTimeout(updatePause, 150); // after the game has seen it lost focus
+  }
+  function setOverlayPassive(on) {
+    overlayPassive = !!on;
+    try { if (overlay && !overlay.isDestroyed()) overlay.setFocusable(!on); } catch (_) { /* older Electron: it stays as it was */ }
+  }
+  // Can the guide be shown over this game without it having the screen? Only on Windows, with the game's own
+  // window in front (not exclusive full screen, which nothing can be drawn over), the controller readable by
+  // the app core (otherwise nothing could reach a guide that isn't in front), and while it hasn't failed
+  // for this game already. Anything else: the guide takes the screen / the launcher's own screen, as before.
+  function canGuidePassive(r) {
+    if (!w32 || MAC || !r || r.noPassive || r.exclusive || !controller.available) return false;
+    try { return !w32.exclusiveFullScreen() && isGameWindow(r, w32.foreground()); } catch (_) { return false; }
+  }
+  // The game kept the screen from the guide (focusguard.js asks): the guide goes quiet and stays over it.
+  function stayOverGame() {
+    const r = running;
+    if (!r || !overlayShown() || !canGuidePassive(r)) return false;
+    r.keepsScreen = true; // (next time it opens quiet at once, without the game and the guide trading the screen first)
+    setOverlayPassive(true);
+    try { overlay.setAlwaysOnTop(true, 'screen-saver'); overlay.moveTop(); } catch (_) { /* still on top */ }
+    return true;
   }
   // Hiding it hands focus back to the game underneath.
   // refocus: back to the game (B / Resume / Xbox button). Not when something else opens next.
@@ -411,6 +442,7 @@ if (!app.requestSingleInstanceLock()) {
     // Unpause first, so the game is awake when it gets focus back.
     pauser.resumeAfterPending().then(() => {
       if (overlay && !overlay.isDestroyed()) overlay.hide();
+      setOverlayPassive(false);
       if (refocus && r && running === r) focusGame(r);
       // Mac: stepping the launcher aside hands the screen back to the game (or the player).
       if (MAC && refocus && !ytGuide && ((r && running === r) || (tvPart && tvPart.inGuide))) app.hide();
@@ -425,17 +457,60 @@ if (!app.requestSingleInstanceLock()) {
   }
   let tvBackTo = null; // the player's window, to give it focus back after the guide
   let ytGuide = false; // the guide is open over YouTube
+  // The programs that are the running game: the one started, the one whose window took the screen, a store game's.
+  function gamePids(r) { return [r.child ? r.child.pid : 0, r.gamePid || 0].concat(r.pids || []).filter(Boolean); }
+  // Is this window (from "who is in front") the running game's own? Only such a window is ever remembered as
+  // the game, given the screen back or minimized; a browser that happened to be in front is not.
+  function isGameWindow(r, fg) {
+    if (!r || !fg || !fg.hwnd || fg.pid === process.pid) return false;
+    return gamePids(r).includes(fg.pid) || fg.hwnd === r.gameHwnd || fg.hwnd === r.backTo || pauser.has(fg.pid);
+  }
+  // The game's own window: the one remembered, or, when the game made a new one (they do when the window or
+  // display mode changes), found again through the game's programs.
+  function findGameWindow(r) {
+    if (!w32 || !r) return null;
+    const h = [r.backTo, r.gameHwnd].find((x) => x && w32.exists(x));
+    if (h) return h;
+    const pids = gamePids(r);
+    if (!pids.length) return null;
+    try { return w32.windowOfPids(pids) || null; } catch (_) { return null; }
+  }
+  // Is there evidence this is still the running game, so that starting it again would start a second copy?
+  // (A shortcut the launcher can't follow has none once its window is gone, so it can be started again.)
+  function gameAlive(r) {
+    if (!r || r.cancelled || r.closing) return false;
+    if (r.child || (r.pids && r.pids.length) || r.seen) return true;
+    if (r.dir && r.pending && Date.now() - r.startedAt < 180000) return true; // a store game that is still starting
+    return !!(w32 && [r.gameHwnd, r.backTo].some((h) => h && w32.exists(h)));
+  }
   // Gives the game its focus back. Some games (Roblox) don't take it back when the guide hides.
   function focusGame(r) {
     if (!w32) return;
-    let h = [r.backTo, r.gameHwnd].find((x) => x && w32.exists(x));
-    if (!h && (r.pids || []).length) { try { h = w32.windowOfPids(r.pids); } catch (_) { h = null; } }
-    if (!h && r.child) { try { h = w32.windowOfPids([r.child.pid]); } catch (_) { h = null; } }
+    const h = findGameWindow(r);
     if (!h) return;
     r.gameHwnd = h;
-    w32.forceForeground(h);
+    // Already in front (the quiet guide never took the screen): nothing to touch, which can't flicker it.
+    let fg = null;
+    try { fg = w32.foreground(); } catch (_) { fg = null; }
+    if (!(fg && fg.hwnd === h)) w32.forceForeground(h);
     // Checked again over the next moments, until the game really has the screen.
     if (guard) guard.expectGame(h);
+  }
+  // Brings the running game's own window back to the front (Resume, or Play on the game that is already
+  // running). Never starts anything.
+  function resumeRunning(r) {
+    if (overlayShown()) { hideOverlay(true); return; }
+    if (!win || win.isDestroyed()) return;
+    pauser.resumeAfterPending().then(() => {
+      const h = r ? findGameWindow(r) : null;
+      if (h) {
+        r.gameHwnd = h;
+        if (w32.isIconic(h)) w32.restore(h); // exclusive full-screen games were minimized for the guide
+        w32.placeBelow(w32.hwndOf(win), h);
+        w32.forceForeground(h);
+        if (guard) guard.expectGame(h);
+      } else win.minimize();
+    });
   }
   // Xbox button / View + Menu / Ctrl+Alt+Home.
   function guidePressed() {
@@ -463,7 +538,9 @@ if (!app.requestSingleInstanceLock()) {
       // Exclusive full screen: nothing can float over the game, so step it aside and open the
       // guide on the launcher's own screen instead (Resume brings the game back).
       if (running.exclusive || (w32 && w32.exclusiveFullScreen())) { guideInLauncher(running); return; }
-      showOverlay(); // (focusguard.js watches whether the game lets the guide keep the screen)
+      // (focusguard.js watches whether the game lets the guide keep the screen; one that has already kept it from
+      // the guide gets the quiet guide at once.)
+      showOverlay({ passive: !!running.keepsScreen && canGuidePassive(running) });
       return;
     }
     if (!win.isFocused()) {
@@ -479,11 +556,12 @@ if (!app.requestSingleInstanceLock()) {
     if (guard) guard.cancelExpect();
     pauser.resumeAll(); // a frozen game can't step aside
     if (overlayShown()) { overlay.webContents.send('overlay:closed'); overlay.hide(); }
+    setOverlayPassive(false);
     if (w32) {
       try {
         const fg = w32.foreground();
-        if (fg && fg.pid !== process.pid) r.backTo = fg.hwnd;
-        const h = [r.backTo, r.gameHwnd].find((x) => x && w32.exists(x));
+        if (isGameWindow(r, fg)) r.backTo = fg.hwnd; // (not whatever else happens to be in front)
+        const h = findGameWindow(r);
         if (h) { r.gameHwnd = h; w32.minimize(h); }
       } catch (_) { /* fine */ }
     }
@@ -981,6 +1059,13 @@ if (!app.requestSingleInstanceLock()) {
     opts = opts || {};
     const g = lib.games.find((x) => x.id === gameId);
     if (!g) throw new Error('Game not found');
+    // Asked to start the game that is already running (Play on it again, or a screen that lost track of it):
+    // it is brought back to the front, never started a second time.
+    if (running && running.gameId === gameId && gameAlive(running)) {
+      resumeRunning(running);
+      const L0 = g.launch || {};
+      return { ok: true, resumed: true, tracked: L0.type === 'emu' || L0.type === 'exe', watching: (L0.type === 'url' || L0.type === 'appx') && !!L0.dir };
+    }
     if (canClose()) throw new Error('Another game is still running');
     if (running) {
       restoreDisplay(running);
@@ -2066,26 +2151,12 @@ if (!app.requestSingleInstanceLock()) {
     presentApp([path.basename(cfg.exe).toLowerCase()], scanners.EMULATORS[id].name, 15000);
     return true;
   });
-  handle('game:status', () => (running ? { gameId: running.gameId, canClose: canClose(), seen: !!(running.child || running.seen), protected: !!running.protected } : null));
+  handle('game:status', () => (running ? { gameId: running.gameId, canClose: canClose(), seen: !!(running.child || running.seen), protected: !!running.protected, alive: gameAlive(running) } : null));
   handle('game:close', (force) => closeRunning(!!force));
   handle('game:resume', () => {
     if (overlayShown()) { hideOverlay(true); return true; }
     if (!win || win.isDestroyed()) return true;
-    const r = running;
-    pauser.resumeAfterPending().then(() => {
-      let h = null;
-      if (r && w32) {
-        h = [r.gameHwnd, r.backTo].find((x) => x && w32.exists(x)) || null;
-        if (!h) { try { h = w32.windowOfPids(r.child ? [r.child.pid] : (r.pids || [])); } catch (_) { h = null; } }
-      }
-      if (h) {
-        r.gameHwnd = h;
-        if (w32.isIconic(h)) w32.restore(h); // exclusive full-screen games were minimized for the guide
-        w32.placeBelow(w32.hwndOf(win), h);
-        w32.forceForeground(h);
-        if (guard) guard.expectGame(h);
-      } else win.minimize();
-    });
+    resumeRunning(running);
     return true;
   });
   handle('overlay:hide', () => { hideOverlay(true); return true; });

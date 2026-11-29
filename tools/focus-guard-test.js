@@ -15,7 +15,10 @@ function world(o) {
     stepAside: () => { w.log.push('aside@' + w.t); w.overlay = null; w.fg = { hwnd: WIN, pid: SELF }; },
     dropOverlay: () => { w.log.push('drop@' + w.t); w.overlay = null; },
     focusGame: (h) => { w.log.push('focus@' + w.t); if (w.focusWorks) w.fg = { hwnd: h, pid: GAME }; },
-    minimizeLauncher: () => { w.log.push('min@' + w.t); w.fg = { hwnd: GW, pid: GAME }; w.shown = false; }
+    minimizeLauncher: () => { w.log.push('min@' + w.t); w.fg = { hwnd: GW, pid: GAME }; w.shown = false; },
+    // the quiet guide (shown without the screen): only when the test says this game can have it
+    stayOver: () => { if (!w.canStay) return false; w.log.push('stay@' + w.t); w.overlay = Object.assign({}, w.overlay, { passive: true }); return true; },
+    passiveLost: () => { w.log.push('lost@' + w.t); w.overlay = null; w.fg = { hwnd: WIN, pid: SELF }; }
   });
   // advances the clock in 150 ms ticks, finishing a pause that is being set up when its time comes
   w.run = async (ms) => {
@@ -107,10 +110,38 @@ const has = (w, re) => w.log.some((l) => re.test(l));
   w = world({ fg: { hwnd: WIN, pid: SELF } }); await w.run(2000); assert.ok(w.paused.has(GAME), 'K');
   w.shown = false; w.paused.clear(); w.log.length = 0; w.fg = { hwnd: OW, pid: OTHER }; await w.run(2000); assert.ok(!has(w, /^pause/), 'K2');
 
+  // M. the game keeps the screen from the guide: the guide can go quiet and stay over it
+  // M1. it can: no stepping aside, no minimizing, the game is awake and in front, and then nothing more happens
+  w = world({ canStay: true }); w.openGuide(); await w.run(2500); assert.ok(w.paused.has(GAME), 'M1 paused while it had the screen');
+  w.fg = { hwnd: GW, pid: GAME }; w.log.length = 0; await w.run(900);
+  assert.ok(has(w, /^resume@/) && has(w, /^stay@/) && !has(w, /aside|drop|min|focus|lost/) && w.overlay && w.overlay.passive && !w.paused.size, 'M1: ' + w.log);
+  w.log.length = 0; await w.run(6000); assert.deepStrictEqual(w.log, [], 'M1 nothing more while it is up: ' + w.log);
+  // M2. opened quiet at once (it never takes the screen): the game is never paused or touched
+  w = world({ canStay: true }); w.openGuide(false); w.overlay.passive = true; await w.run(6000);
+  assert.deepStrictEqual(w.log, [], 'M2: ' + w.log); assert.ok(!w.paused.size);
+  // M3. it can't (exclusive full screen, no controller route, failed before): the game steps aside as before
+  w = world({ canStay: false }); w.openGuide(false); await w.run(900); assert.ok(has(w, /^aside@/) && !has(w, /^stay/ ), 'M3: ' + w.log);
+  // M4. quiet guide, and the launcher (not the game) takes the screen: it is dropped back to the launcher's screen, not on a blip
+  w = world({ canStay: true }); w.openGuide(false); w.overlay.passive = true; await w.run(600);
+  w.fg = { hwnd: WIN, pid: SELF }; w.log.length = 0; await w.run(300); assert.ok(!has(w, /^lost/), 'M4 not at once: ' + w.log);
+  await w.run(600); assert.ok(has(w, /^lost@/), 'M4: ' + w.log);
+  w = world({ canStay: true }); w.openGuide(false); w.overlay.passive = true; await w.run(600);
+  w.fg = { hwnd: WIN, pid: SELF }; await w.run(150); w.fg = { hwnd: GW, pid: GAME }; w.log.length = 0; await w.run(3000);
+  assert.ok(!has(w, /^lost|aside|drop/), 'M4 blip: ' + w.log);
+  // M5. quiet guide and you went to another program: it gets out of the way, the game is never touched
+  w = world({ canStay: true }); w.openGuide(false); w.overlay.passive = true; await w.run(600);
+  w.fg = { hwnd: OW, pid: OTHER }; w.log.length = 0; await w.run(4500);
+  assert.ok(has(w, /^drop@/) && !has(w, /lost|aside|pause|focus|min/), 'M5: ' + w.log);
+
+  // M6. an anti-cheat game (never paused): the quiet guide is the gentlest way, and still nothing is paused or woken
+  w = world({ canStay: true }); w.game.pausable = false; w.openGuide(false); await w.run(900);
+  assert.ok(has(w, /^stay@/) && !has(w, /^pause|^resume|aside|min|focus/) && w.overlay && w.overlay.passive, 'M6: ' + w.log);
+  await w.run(4000); assert.ok(!has(w, /^pause|aside|lost/), 'M6 stays: ' + w.log);
+
   // L. random storm: whatever happens, a frozen game is never left in front (checked in run())
   let seed = 7; const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
   for (let n = 0; n < 300; n++) {
-    w = world({ pauseMs: 150 + Math.floor(rnd() * 1500) });
+    w = world({ pauseMs: 150 + Math.floor(rnd() * 1500), canStay: rnd() < 0.5 });
     for (let i = 0; i < 40; i++) {
       const k = Math.floor(rnd() * 7);
       if (k === 0) w.openGuide(rnd() < 0.6);
