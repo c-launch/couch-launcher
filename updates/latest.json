@@ -1,6 +1,6 @@
 {
- "version": "1.29.7",
- "notes": "Guide over games: a game that keeps the screen no longer gets minimized, the guide stays over it and the controller still works. Resume and Play return to the same running game and never start it twice; the guide no longer mistakes another program for the game.",
- "file": "CouchLauncher-update-1.29.7.zip",
- "size": 521898
+ "version": "1.29.8",
+ "notes": "Fixes the game guide in full-screen games like Fortnite: the guide takes the screen again (the no-focus guide from 1.29.7 couldn't be seen over them and the game kept the D-pad). It's now off unless turned on. Resume still returns to the same running game and never starts a second copy.",
+ "file": "CouchLauncher-update-1.29.8.zip",
+ "size": 522072
 }

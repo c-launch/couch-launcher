@@ -27,6 +27,7 @@ const DEFAULT_SETTINGS = {
   popSound: true,        // a soft sound with each pop-up
   callOverlay: true,     // your Discord call on screen: who's in it, who's talking
   callSpot: 'top-left',  // where that sits: 'top-left' | 'middle-left' | 'bottom-left' | 'middle-right' | 'bottom-right'
+  guideQuiet: false,     // (experimental) show the guide over a game that keeps the screen without taking it: not every game shows it
   callSize: 'medium',    // how big: 'small' | 'medium' | 'large'
   callTalkingOnly: false, // ... only the people talking
   dcMessages: true,      // Discord's message notifications as pop-ups (needs Discord's permission)

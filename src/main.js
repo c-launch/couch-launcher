@@ -421,6 +421,9 @@ if (!app.requestSingleInstanceLock()) {
   // the app core (otherwise nothing could reach a guide that isn't in front), and while it hasn't failed
   // for this game already. Anything else: the guide takes the screen / the launcher's own screen, as before.
   function canGuidePassive(r) {
+    // Off unless turned on (settings.guideQuiet): a guide that isn't in front can't be seen over every full-screen game
+    // (Fortnite showed nothing), and the game still hears the controller. The older path (the guide takes the screen) is the default.
+    if (!(lib && lib.settings && lib.settings.guideQuiet === true)) return false;
     if (!w32 || MAC || !r || r.noPassive || r.exclusive || !controller.available) return false;
     try { return !w32.exclusiveFullScreen() && isGameWindow(r, w32.foreground()); } catch (_) { return false; }
   }

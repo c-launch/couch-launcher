@@ -57,7 +57,7 @@ fs.writeFileSync(path.join(UD, 'library.json'), JSON.stringify({ games: [{ id: '
   { id: 'g2', title: 'Gone Game', source: 'custom', launch: { type: 'exe', exe: '/nowhere/gone.exe' } },
   { id: 'g3', title: 'Quits At Once', source: 'custom', launch: { type: 'exe', exe: '/bin/true' } },
   { id: 'g4', title: 'GTA V (Steam)', source: 'steam', launch: { type: 'url', url: 'steam://rungameid/271590', dir: GDIR } },
-  { id: 'g5', title: 'Shortcut Game', source: 'custom', launch: { type: 'open', path: path.join(TMP, 'shortcut.lnk') } }], settings: { firstRun: false } }));
+  { id: 'g5', title: 'Shortcut Game', source: 'custom', launch: { type: 'open', path: path.join(TMP, 'shortcut.lnk') } }], settings: { firstRun: false, guideQuiet: true } }));
 
 // the pretend Windows
 const GAME_H = 500;
@@ -356,6 +356,28 @@ global.__flowStarted = true;
   const dup5 = await handlers.launch('g5');
   assert.ok(dup5.ok && !(dup5.value && dup5.value.resumed) && world.paths.length === 2 && (await handlers['game:status']()).value.alive === false, '11d a shortcut can be started again: ' + JSON.stringify(dup5));
   await handlers['launch:cancel'](); assert.strictEqual((await handlers['game:status']()).value, null, 'nothing left running after the section');
+
+  // 12) the quiet guide is off unless turned on (it can't be seen over every full-screen game): the game that keeps
+  //     the screen never leaves a hidden guide and a D-pad that goes to the game; the guide steps aside instead
+  { const cur = JSON.parse(JSON.stringify((await handlers['lib:load']()).value)); cur.settings.guideQuiet = false; await handlers['lib:save'](cur);
+    assert.strictEqual((await handlers['lib:load']()).value.settings.guideQuiet, false, '12 setting is off'); }
+  pid = await startG1();
+  for (let i = 0; i < 3; i++) {
+    world.calls.length = 0; world.fg = world.under; const shown = cnt(win, 'overlay');
+    shortcuts['Control+Alt+Home'](); await wait(1300);
+    if (i === 0) {
+      assert.ok(ov9.visible && ov9.focusable !== false, '12 round 0: the guide takes the screen, never a hidden one: ' + world.calls);
+      world.fg = world.under; // the game takes it back
+      await wait(1900);
+      assert.ok(!ov9.visible && world.calls.includes('minimize ' + GAME_H), '12 round 0: a game that keeps the screen -> launcher guide: ' + world.calls);
+    } else { // remembered for this game: the launcher's own guide at once, which has the screen
+      assert.ok(!ov9.visible && cnt(win, 'overlay') > shown && world.fg.hwnd === win.h && world.calls.includes('minimize ' + GAME_H), '12 round ' + i + ': launcher guide at once, with the screen: ' + world.calls);
+    }
+    await handlers['game:resume'](); await wait(800);
+    assert.ok(world.fg.hwnd === GAME_H && !world.paused.size, '12 round ' + i + ': Resume returns to the same game: ' + world.calls);
+  }
+  await stopG1();
+  { const cur = JSON.parse(JSON.stringify((await handlers['lib:load']()).value)); cur.settings.guideQuiet = true; await handlers['lib:save'](cur); }
 
   // 7) virtual controllers only exist for the test in Settings or their emulator game
   assert.ok(await handlers['vpads:test']([0]) && vpad.running, 'the Settings test plugs them in');
