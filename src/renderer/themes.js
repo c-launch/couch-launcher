@@ -70,6 +70,7 @@ window.THEMES = [
 window.STYLES = [
   { id: 'classic', name: 'Classic', desc: 'Big title, games in a row, the dock up top' },
   { id: 'shelf', name: 'Shelf', desc: 'Large game tiles with a round dock under them, over the picked game’s art' },
+  { id: 'dash', name: 'Dashboard', desc: 'Small game tiles in a row, the picked one larger, wide cards under them, over the picked game’s art' },
   { id: 'spotlight', name: 'Spotlight', desc: 'A small strip of games up top, and the picked game’s art filling the screen' }
 ];
 

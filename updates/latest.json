@@ -1,6 +1,6 @@
 {
- "version": "1.29.8",
- "notes": "Fixes the game guide in full-screen games like Fortnite: the guide takes the screen again (the no-focus guide from 1.29.7 couldn't be seen over them and the game kept the D-pad). It's now off unless turned on. Resume still returns to the same running game and never starts a second copy.",
- "file": "CouchLauncher-update-1.29.8.zip",
- "size": 522072
+ "version": "1.29.9",
+ "notes": "New home screen style: Dashboard (Settings > Themes > Style). Small game tiles in a row with the picked game larger and outlined, wide cards under them, the dock in the middle. Classic, Shelf and Spotlight are unchanged.",
+ "file": "CouchLauncher-update-1.29.9.zip",
+ "size": 522412
 }

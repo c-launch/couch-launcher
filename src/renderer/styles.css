@@ -1215,3 +1215,25 @@ html.style-spotlight .gbody { background: color-mix(in srgb, var(--bg) 92%, tran
 html.style-spotlight .gbody > .mitem[data-top] { width: 17rem; }
 html.style-spotlight .gbody > .gmusic { width: 40rem; }
 html.style-spotlight .gtab-gap { width: 1px; height: 2.8rem; align-self: center; background: var(--field-border); }
+
+/* ---------- Style: Dashboard ---------- (small game tiles in one row with the picked one larger and outlined, wide cards under them,
+   a bare dock in the middle; the picked game's art fills the screen behind) */
+html.style-dash #app.view-home.has-art .bg-fade { opacity: 1; background: linear-gradient(to bottom, color-mix(in srgb, var(--bg) 35%, transparent) 0%, transparent 28%, transparent 46%, color-mix(in srgb, var(--bg) 82%, transparent) 100%); }
+html.style-dash #app.view-home .navpill { background: transparent; border-color: transparent; backdrop-filter: none; box-shadow: none; gap: 1.2rem; }
+html.style-dash #app.view-home .navbtn { background: transparent; color: color-mix(in srgb, var(--text) 75%, transparent); }
+html.style-dash #app.view-home .navbtn.active { background: transparent; color: var(--text); }
+html.style-dash #app.view-home .navbtn.active::after { content: ""; position: absolute; left: 1.2rem; right: 1.2rem; bottom: 0.2rem; height: 0.3rem; border-radius: 99px; background: var(--text); }
+html.style-dash #app.view-home .hero { top: 26rem; width: 100rem; gap: 0.8rem; }
+html.style-dash #app.view-home .hero .eyebrow { display: none; }
+html.style-dash #app.view-home .hero h1 { font-size: 4.4rem !important; }
+html.style-dash #app.view-home .hero .meta { font-size: 1.6rem; }
+html.style-dash #app.view-home .home-tiles { top: 39.8rem; }
+html.style-dash #app.view-home .home-tiles .row-inner { gap: 1.6rem; align-items: flex-end; padding-bottom: 1.4rem; }
+html.style-dash #app.view-home .home-tiles .tile { width: 12.6rem; height: 12.6rem; transform-origin: center bottom; }
+html.style-dash #app.view-home .home-tiles .tile.big { width: 21.5rem; height: 21.5rem; }
+html.style-dash #app.view-home .home-tiles .tile.focused { transform: scale(1.06); outline-offset: 0.3rem; }
+html.style-dash #app.view-home .home-tiles .tile.special { font-size: 1.4rem; }
+html.style-dash #app.view-home .home-cards { top: 65.4rem; }
+html.style-dash #app.view-home .home-cards .row-inner { width: 100%; box-sizing: border-box; gap: 1.6rem; padding-top: 1.4rem; }
+html.style-dash #app.view-home .home-cards .card { flex: 1 1 0; width: auto; min-width: 0; height: 18rem; padding: 2rem 2.4rem; }
+html.style-dash #app.view-home .home-cards .card .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
