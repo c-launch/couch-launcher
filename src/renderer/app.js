@@ -3778,14 +3778,135 @@
     toast('Pinned ' + name.trim());
   }
 
+  // Game Store: free open-source PC versions of console games, installed from the developers' own GitHub.
+  // Nothing here includes game files: each game asks for your own copy the first time it opens.
+  async function gameStore() {
+    if (IS_MAC) return toast('The Game Store is Windows-only for now', true);
+    let list = [];
+    try { list = await api.storeList(); } catch (e) { return toast(e.message, true); }
+    let chk = {}, busy = null, tab = 'featured', layer = null, artOn = true;
+    try { artOn = await api.artStatus(); } catch (_) { artOn = false; }
+    const hue = (id) => { let h = 0; for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+    const cover = (c, wide) => {
+      const a = c.art && (wide ? (c.art.hero || c.art.tile) : (c.art.tile || c.art.hero));
+      if (a) return '<div class="sc-art" style="background-image:url(\'' + esc(fileUrl(a)) + '\')"></div>';
+      const h = hue(c.id);
+      return '<div class="sc-art gen" style="background:linear-gradient(135deg,hsl(' + h + ' 58% 34%),hsl(' + ((h + 50) % 360) + ' 62% 16%))"><span>' + esc(c.name.replace(/[^A-Za-z0-9 ]/g, '').split(' ').filter(Boolean).slice(0, 3).map((w) => w[0]).join('')) + '</span></div>';
+    };
+    const upd = (c) => c.installed && chk[c.id] && chk[c.id].update;
+    const pill = (c) => busy === c.id ? '<span class="sc-pill busy">' + (c.installed ? 'Updating…' : 'Installing…') + '</span>'
+      : upd(c) ? '<span class="sc-pill up">Update</span>' : c.installed ? '<span class="sc-pill ok">Installed</span>' : '<span class="sc-pill">Free</span>';
+    const key = (c) => 'gs-' + c.id;
+    const card = (c, cls) => '<button class="' + cls + '" data-nav data-key="' + key(c) + '" data-zone="store" data-act="open" data-id="' + c.id + '">' + cover(c, cls !== 'sc-card') +
+      '<div class="sc-label"><div class="sc-name">' + esc(c.name) + '</div><div class="sc-game">' + esc(c.game) + '</div></div>' + pill(c) + '</button>';
+    const main = () => {
+      const shown = tab === 'installed' ? list.filter((c) => c.installed) : tab === 'updates' ? list.filter(upd) : list;
+      const title = { featured: 'Featured', installed: 'Installed', updates: 'Updates' }[tab];
+      let h = '<div class="store-top"><h1>Game Store</h1><span>Free PC versions of console games, from the developers’ own GitHub</span>' +
+        (artOn ? '' : '<button class="btn big store-artbtn" data-nav data-key="gs-art" data-zone="store" data-act="art">' + icon('link') + 'Get real cover art</button>') + '</div>';
+      if (tab === 'featured' && list.length) {
+        const order = list.slice().sort((x, y) => (upd(y) ? 1 : 0) - (upd(x) ? 1 : 0) || (x.installed ? 1 : 0) - (y.installed ? 1 : 0));
+        const f = order[0], side = order.slice(1, 3);
+        h += '<div class="store-feat"><button class="sc-hero" data-nav data-key="' + key(f) + '" data-zone="store" data-act="open" data-id="' + f.id + '">' + cover(f, true) +
+          '<div class="sc-shade"></div><div class="sc-heroinfo"><div class="sc-eyebrow">' + (upd(f) ? 'Update ready' : f.installed ? 'Installed' : 'Free · Open source') + '</div><div class="sc-title">' + esc(f.name) + '</div><div class="sc-blurb">' + esc(f.blurb) + '</div></div></button>' +
+          '<div class="store-side">' + side.map((c) => card(c, 'sc-side')).join('') + '</div></div>';
+      }
+      h += '<h2 class="store-sec">' + title + '</h2>';
+      h += shown.length ? '<div class="store-cards">' + shown.map((c) => card(c, 'sc-card')).join('') + '</div>'
+        : '<p class="store-empty">' + (tab === 'updates' ? 'Everything is up to date.' : 'Nothing installed yet. Pick a game from Featured.') + '</p>';
+      return h;
+    };
+    const rail = () => [['featured', 'home', 'Featured'], ['installed', 'grid', 'Installed'], ['updates', 'plus', 'Updates']].map(([t, ic, l]) =>
+      '<button class="store-railbtn' + (tab === t ? ' on' : '') + '" data-nav data-key="gr-' + t + '" data-zone="rail" data-act="tab" data-tab="' + t + '" aria-label="' + l + '">' + icon(ic) + '<span>' + l + '</span></button>').join('') +
+      '<div class="spacer"></div><button class="store-railbtn" data-nav data-key="gr-close" data-zone="rail" data-act="close" aria-label="Back">' + icon('back') + '<span>Back</span></button>';
+    const draw = (focusKey) => {
+      $('.store-rail', layer.el).innerHTML = rail();
+      $('.store-main', layer.el).innerHTML = main();
+      const f = focusKey && $('[data-key="' + cssEsc(focusKey) + '"]', layer.el);
+      if (f) setFocus(f, { instant: true });
+    };
+    // One game: what it is, what you need, and the action.
+    function detail(c) {
+      return new Promise((resolve) => {
+        const u = chk[c.id] || {};
+        const ac = (a) => 'data-nav data-key="gd-' + a + '" data-act="' + a + '"';
+        const btns = (!c.installed ? '<button class="btn big primary" ' + ac('install') + '>' + icon('plus') + 'Install</button>'
+          : (upd(c) ? '<button class="btn big" ' + ac('install') + '>Update to ' + esc(u.latest) + '</button>' : '') + '<button class="btn big primary" ' + ac('play') + '>Play</button>');
+        const dl = openLayer({
+          html: '<div class="dialog confirm store-detail"><h2>' + esc(c.name) + '</h2><p class="sd-game">' + esc(c.game) + '</p><p>' + esc(c.blurb) + '</p>' +
+            '<p class="hint"><b>You need:</b> ' + esc(c.needs) + '. The game asks for it the first time you open it, nothing here includes game files.</p>' +
+            '<p class="hint">Comes from github.com/' + esc(c.repo) + (c.installed && c.tag ? ' · you have ' + esc(c.tag) : '') + (u.latest ? ' · newest ' + esc(u.latest) : '') + '. Saves stay in the game’s folder when you update.</p>' +
+            '<div class="dialog-foot"><button class="btn big" ' + ac('close') + '>Close</button>' + (c.installed ? '<button class="btn big danger left" ' + ac('remove') + '>' + icon('trash') + 'Remove</button>' : '') + btns + '</div></div>',
+          focus: 'gd-' + (c.installed && !upd(c) ? 'play' : 'install'),
+          onActivate: (el) => { closeLayer(dl); resolve(el.dataset.act); }
+        });
+      });
+    }
+    async function install(c) {
+      busy = c.id; draw(key(c));
+      try {
+        const r = await api.storeInstall(c.id);
+        if (r && r.lib) S.lib = r.lib;
+        list = await api.storeList();
+        if (chk[c.id]) chk[c.id].update = false;
+        toast(c.name + (c.installed ? ' updated' : ' installed') + (r.tag ? ' (' + r.tag + ')' : '') + '. Choose Play and give it your game file when it asks.');
+        try { refreshContent(); } catch (_) { /* fine */ }
+      } catch (e) { toast(e.message, true); }
+      busy = null; draw(key(c));
+    }
+    layer = openLayer({
+      className: 'store-layer',
+      html: '<div class="store-shell"><nav class="store-rail">' + '</nav><div class="store-main"></div></div>',
+      focus: null,
+      onActivate: async (el) => {
+        const act = el.dataset.act;
+        if (act === 'close') return closeLayer(layer);
+        if (act === 'tab') { tab = el.dataset.tab; return draw('gr-' + tab); }
+        if (act === 'art') {
+          if (!(await ensureArtKey())) return;
+          artOn = true; draw('gr-' + tab);
+          toast('Getting cover art…');
+          try { await api.storeArt(); list = await api.storeList(); toast('Cover art added where it was found'); } catch (e) { toast(e.message, true); }
+          return draw('gr-' + tab);
+        }
+        if (act === 'open') {
+          const c = list.find((x) => x.id === el.dataset.id);
+          if (!c || busy) return;
+          const a = await detail(c);
+          if (a === 'install') return install(c);
+          if (a === 'remove') {
+            const sure = await confirmBox('Remove ' + c.name + '?', 'This deletes the game’s folder from this PC, including its saves, its settings and any files it made from your game. You can install it again from the store, but the saves will be gone.', 'Remove', true);
+            if (sure) {
+              try {
+                const r = await api.storeRemove(c.id);
+                if (r && r.lib) S.lib = r.lib;
+                list = await api.storeList();
+                toast(c.name + ' removed');
+                try { refreshContent(); } catch (_) { /* fine */ }
+              } catch (e) { toast(e.message, true); }
+            }
+            return draw(key(c));
+          }
+          if (a === 'play') { closeLayer(layer); return play(c.gameId); }
+          const f = $('[data-key="' + cssEsc(key(c)) + '"]', layer.el); if (f) setFocus(f, { instant: true });
+        }
+      }
+    });
+    draw(list.length ? key(list.slice().sort((x, y) => (upd(y) ? 1 : 0) - (upd(x) ? 1 : 0) || (x.installed ? 1 : 0) - (y.installed ? 1 : 0))[0]) : 'gr-close');
+    api.storeCheck().then((r) => { chk = r || {}; if (layers.includes(layer) && !busy) { const f = currentFocus(); draw(f && f.dataset.key); } }).catch(() => {});
+    api.storeArt().then(async (r) => { if (r && r.connected && layers.includes(layer)) { list = await api.storeList(); if (!busy) { const f = currentFocus(); draw(f && f.dataset.key); } } }).catch(() => {});
+  }
+
   async function storesMenu() {
     const pick = await openMenu('Stores', [
+      ...(IS_MAC ? [] : [{ id: 'gamestore', label: 'Game Store (free PC versions of console games)', icon: 'plus' }]),
       { id: 'steam', label: 'Steam Store (Big Picture)', icon: 'store' },
       { id: 'xbox', label: 'Xbox app (Game Pass)', icon: 'store' },
       { id: 'msstore', label: 'Microsoft Store', icon: 'store' },
       { id: 'epic', label: 'Epic Games Store', icon: 'store' }
     ].filter((x) => !(IS_MAC && (x.id === 'xbox' || x.id === 'msstore'))));
     if (!pick) return;
+    if (pick === 'gamestore') return gameStore();
     try { await api.openStore(pick); toast('Opening ' + { steam: 'the Steam Store', xbox: 'the Xbox app', msstore: 'the Microsoft Store', epic: 'the Epic Games Store' }[pick]); }
     catch (e) { toast(e.message, true); }
   }

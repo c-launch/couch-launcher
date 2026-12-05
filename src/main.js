@@ -1637,6 +1637,63 @@ if (!app.requestSingleInstanceLock()) {
     persist();
     return { tag: r.tag, lib };
   });
+  // ---------- Game Store (free open-source PC versions of console games, from the developers' GitHub) ----------
+  let storeMod = null;
+  const recomps = require('./recomps');
+  const gs = () => storeMod || (storeMod = recomps.createStore({ installRoot: path.join(app.getPath('userData'), 'recomps'), tmpDir: path.join(app.getPath('userData'), 'downloads') }));
+  const storeGame = (id) => lib.games.find((g) => g.key === 'recomp:' + id) || null;
+  handle('store:list', () => recomps.CATALOG.map((c) => {
+    const g = storeGame(c.id);
+    return { id: c.id, name: c.name, game: c.game, repo: c.repo, blurb: c.blurb, needs: c.needs, art: ((lib.settings.storeArt || {})[c.id]) || null, installed: !!(g && g.launch && g.launch.exe && fs.existsSync(g.launch.exe)), tag: g && g.recomp ? g.recomp.tag : '', gameId: g ? g.id : null };
+  }));
+  // Cover art for the store, when SteamGridDB is connected (Settings): the same art finder the library uses, searched by the original game's name.
+  handle('store:art', async () => {
+    if (!af().connected()) return { connected: false, art: lib.settings.storeArt || {} };
+    const have = lib.settings.storeArt || (lib.settings.storeArt = {});
+    for (const c of recomps.CATALOG) {
+      if (have[c.id] && (have[c.id].tile || have[c.id].hero)) continue;
+      try { const r = await af().find(c.game, library.makeId('recomp:' + c.id), { tile: true, hero: true }); if (r && (r.tile || r.hero)) { have[c.id] = { tile: r.tile || null, hero: r.hero || null }; persist(); } } catch (_) { /* no art: the store draws its own cover */ }
+    }
+    return { connected: true, art: have };
+  });
+  // Remove: deletes the game's folder (its saves and settings too: the screen says so) and takes it out of the library.
+  handle('store:remove', async (id) => {
+    id = String(id || '');
+    if (!recomps.byId(id)) throw new Error('Unknown game');
+    const g = storeGame(id);
+    if (g && running && running.gameId === g.id) throw new Error('Close the game first');
+    await gs().remove(id);
+    lib.games = lib.games.filter((x) => x.key !== 'recomp:' + id);
+    persist();
+    return { lib };
+  });
+  handle('store:check', async () => {
+    const out = {};
+    if (MAC) return out;
+    await Promise.all(recomps.CATALOG.map(async (c) => {
+      try { const l = await gs().latest(c.id); const g = storeGame(c.id); out[c.id] = { latest: l.tag, update: !!(g && g.recomp && g.recomp.tag && g.recomp.tag !== l.tag) }; }
+      catch (e) { out[c.id] = { error: e.message }; }
+    }));
+    return out;
+  });
+  handle('store:install', async (id) => {
+    id = String(id || '');
+    const entry = recomps.byId(id);
+    if (!entry) throw new Error('Unknown game');
+    if (MAC) throw new Error('The Game Store is Windows-only for now');
+    let g = storeGame(id);
+    if (g && running && running.gameId === g.id) throw new Error('Close the game first');
+    const r = await gs().install(id, (msg) => send('notice', { title: entry.name + ': ' + msg }));
+    if (!g) {
+      g = { id: library.makeId('recomp:' + id), key: 'recomp:' + id, source: 'custom', title: entry.name, launch: { type: 'exe', exe: r.exe }, art: {}, favorite: false, pinned: false, coop: false, playtime: 0, lastPlayed: 0, addedAt: Date.now() };
+      lib.games.push(g);
+    } else { g.launch = { type: 'exe', exe: r.exe }; }
+    const sa = (lib.settings.storeArt || {})[id];
+    if (sa && !(g.art && (g.art.tile || g.art.hero))) g.art = Object.assign({}, g.art, { tile: sa.tile || undefined, hero: sa.hero || undefined });
+    g.recomp = { id, tag: r.tag, installedAt: Date.now() };
+    persist();
+    return { tag: r.tag, gameId: g.id, lib };
+  });
   handle('emu:setupFound', async (onlyId) => {
     const done = setupFound(onlyId ? String(onlyId) : null);
     const results = [];

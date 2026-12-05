@@ -19,7 +19,7 @@ node tools/pops-test.js && node tools/discord-live-test.js || { echo "Not publis
 node tools/procs-test.js && node tools/update-failsafe-test.js && node tools/safe-files-test.js && TZ=America/New_York node tools/cable-schedule-test.js && node tools/cable-fallback-test.js || { echo "Not published: a fail-safe check failed."; exit 1; }
 # Nor one where Couch TV (the same Movies & TV as an app of its own) can't start, or where the
 # two would lose each other's addons, list, history or sign-in (they keep them in the same files).
-node tools/shared-data-test.js && node tools/couch-tv-test.js || { echo "Not published: the Couch TV check failed."; exit 1; }
+node tools/shared-data-test.js && node tools/couch-tv-test.js && node tools/store-test.js || { echo "Not published: the Couch TV check failed."; exit 1; }
 python3 -c "import json,sys; p='package.json'; d=json.load(open(p)); d['version']=sys.argv[1]; open(p,'w').write(json.dumps(d, indent=2)+'\\n')" "$V"
 ./make-update.sh "$V" "$NOTES" >/dev/null
 Z="CouchLauncher-update-$V.zip"

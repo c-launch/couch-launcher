@@ -1237,3 +1237,50 @@ html.style-dash #app.view-home .home-cards { top: 65.4rem; }
 html.style-dash #app.view-home .home-cards .row-inner { width: 100%; box-sizing: border-box; gap: 1.6rem; padding-top: 1.4rem; }
 html.style-dash #app.view-home .home-cards .card { flex: 1 1 0; width: auto; min-width: 0; height: 18rem; padding: 2rem 2.4rem; }
 html.style-dash #app.view-home .home-cards .card .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- Game Store ---------- */
+.layer.store-layer { background: var(--bg); align-items: stretch; justify-content: stretch; padding: 0; }
+.store-shell { position: absolute; inset: 0; display: flex; }
+.store-rail { width: 9.6rem; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.8rem; align-items: center; padding: 3.2rem 0 3rem; background: color-mix(in srgb, var(--panel-solid) 70%, transparent); border-right: 1px solid var(--border); }
+.store-rail .spacer { flex: 1; }
+.store-railbtn { width: 7rem; height: 7rem; border-radius: var(--r-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; color: var(--sub); }
+.store-railbtn svg { width: 2.6rem; height: 2.6rem; }
+.store-railbtn span { font-size: 1.1rem; font-weight: 700; }
+.store-railbtn.on { background: var(--panel); color: var(--text); }
+.store-railbtn.focused { background: var(--panel-hover); color: var(--text); }
+.store-main { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: none; padding: 3.2rem 5.6rem 6rem 4.4rem; display: flex; flex-direction: column; gap: 2rem; }
+.store-main::-webkit-scrollbar { display: none; }
+.store-top { display: flex; align-items: baseline; gap: 2rem; }
+.store-top h1 { margin: 0; font-size: 3.6rem; font-weight: 800; letter-spacing: -0.01em; }
+.store-top span { font-size: 1.5rem; color: var(--sub); }
+.store-feat { display: flex; gap: 1.6rem; height: 40rem; flex-shrink: 0; }
+.store-side { width: 44rem; display: flex; flex-direction: column; gap: 1.6rem; flex-shrink: 0; }
+.sc-hero, .sc-side, .sc-card { position: relative; overflow: hidden; border-radius: var(--r-card); background: var(--panel-solid); text-align: left; color: #fff; flex-shrink: 0; }
+.sc-hero { flex: 1; min-width: 0; }
+.sc-side { flex: 1; min-height: 0; }
+.sc-card { width: 24rem; height: 30rem; }
+.sc-art { position: absolute; inset: 0; background-size: cover; background-position: center; transition: transform var(--t-med) var(--ease); }
+.sc-art.gen { display: flex; align-items: center; justify-content: center; }
+.sc-art.gen span { font-size: 9rem; font-weight: 800; letter-spacing: -0.04em; color: rgba(255,255,255,0.16); }
+.sc-side .sc-art.gen span { font-size: 6rem; }
+.sc-hero.focused .sc-art, .sc-side.focused .sc-art, .sc-card.focused .sc-art { transform: scale(1.04); }
+.sc-hero.focused, .sc-side.focused, .sc-card.focused { transform: scale(1.015); box-shadow: 0 1.8rem 4rem rgba(0,0,0,0.5); z-index: 2; }
+.sc-shade { position: absolute; inset: 0; background: linear-gradient(to top, rgba(8,10,14,0.88) 0%, rgba(8,10,14,0.15) 55%, transparent 100%); }
+.sc-heroinfo { position: absolute; left: 3.2rem; right: 3.2rem; bottom: 2.8rem; display: flex; flex-direction: column; gap: 0.8rem; }
+.sc-eyebrow { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); }
+.sc-title { font-size: 4.4rem; font-weight: 800; line-height: 1.05; text-shadow: 0 0.2rem 1.6rem rgba(0,0,0,0.5); }
+.sc-blurb { font-size: 1.8rem; max-width: 70rem; opacity: 0.92; }
+.sc-label { position: absolute; left: 0; right: 0; bottom: 0; padding: 4rem 1.6rem 1.4rem; background: linear-gradient(to top, rgba(8,10,14,0.9), transparent); }
+.sc-name { font-size: 1.8rem; font-weight: 800; }
+.sc-game { font-size: 1.2rem; opacity: 0.8; margin-top: 0.2rem; }
+.sc-pill { position: absolute; top: 1.2rem; right: 1.2rem; padding: 0.4rem 1rem; border-radius: 99px; font-size: 1.2rem; font-weight: 800; background: rgba(8,10,14,0.72); color: #fff; }
+.sc-pill.ok { background: rgba(60,196,138,0.9); color: #06160e; }
+.sc-pill.up { background: var(--accent); color: var(--on-accent); }
+.sc-pill.busy { background: rgba(255,255,255,0.9); color: #111; }
+.store-sec { margin: 0.6rem 0 0; font-size: 2.2rem; font-weight: 800; }
+.store-cards { display: flex; flex-wrap: wrap; gap: 1.6rem; }
+.store-empty { font-size: 1.7rem; color: var(--sub); }
+.dialog.store-detail { width: 70rem; max-width: 92vw; }
+.store-detail .sd-game { margin: -0.6rem 0 0; font-size: 1.6rem; font-weight: 700; color: var(--sub); }
+.store-artbtn { margin-left: auto; }
+.store-detail .dialog-foot .btn.danger { margin-right: auto; }

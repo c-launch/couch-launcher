@@ -1,6 +1,6 @@
 {
- "version": "1.29.9",
- "notes": "New home screen style: Dashboard (Settings > Themes > Style). Small game tiles in a row with the picked game larger and outlined, wide cards under them, the dock in the middle. Classic, Shelf and Spotlight are unchanged.",
- "file": "CouchLauncher-update-1.29.9.zip",
- "size": 522412
+ "version": "1.29.10",
+ "notes": "New Game Store (Stores menu, Windows): free open-source PC versions of console games installed from the developers' GitHub, with Install, Update, Play and Remove. Includes a button to get real cover art (SteamGridDB). You bring your own copy of each game.",
+ "file": "CouchLauncher-update-1.29.10.zip",
+ "size": 529986
 }
