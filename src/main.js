@@ -1644,7 +1644,7 @@ if (!app.requestSingleInstanceLock()) {
   const storeGame = (id) => lib.games.find((g) => g.key === 'recomp:' + id) || null;
   handle('store:list', () => recomps.CATALOG.map((c) => {
     const g = storeGame(c.id);
-    return { id: c.id, name: c.name, game: c.game, repo: c.repo, blurb: c.blurb, needs: c.needs, art: ((lib.settings.storeArt || {})[c.id]) || null, installed: !!(g && g.launch && g.launch.exe && fs.existsSync(g.launch.exe)), tag: g && g.recomp ? g.recomp.tag : '', gameId: g ? g.id : null };
+    return { id: c.id, group: c.group, name: c.name, game: c.game, repo: c.repo, blurb: c.blurb, needs: c.needs, art: ((lib.settings.storeArt || {})[c.id]) || null, installed: !!(g && g.launch && g.launch.exe && fs.existsSync(g.launch.exe)), tag: g && g.recomp ? g.recomp.tag : '', gameId: g ? g.id : null };
   }));
   // Cover art for the store, when SteamGridDB is connected (Settings): the same art finder the library uses, searched by the original game's name.
   handle('store:art', async () => {

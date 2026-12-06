@@ -16,15 +16,28 @@ const { execFile } = require('child_process');
 const { pickAsset } = require('./emuupdate');
 
 // id: also the folder name. repo: the developer's GitHub repo. exe: the program inside the download.
+const G1 = 'Console games on PC', G2 = 'PC classics', G3 = 'Free games';
 const CATALOG = [
-  { id: 'zelda64recomp', name: 'Zelda 64: Recompiled', game: 'The Legend of Zelda: Majora’s Mask', repo: 'Zelda64Recomp/Zelda64Recomp', exe: /zelda.?64.?recomp/i,
+  { id: 'zelda64recomp', group: G1, name: 'Zelda 64: Recompiled', game: 'The Legend of Zelda: Majora’s Mask', repo: 'Zelda64Recomp/Zelda64Recomp', exe: /zelda.?64.?recomp/i,
     blurb: 'Majora’s Mask on PC with widescreen, high frame rates and mod support.', needs: 'Your own copy of Majora’s Mask (US version)' },
-  { id: 'shipofharkinian', name: 'Ship of Harkinian', game: 'The Legend of Zelda: Ocarina of Time', repo: 'HarbourMasters/Shipwright', exe: /^soh\.exe$/i,
+  { id: 'shipofharkinian', group: G1, name: 'Ship of Harkinian', game: 'The Legend of Zelda: Ocarina of Time', repo: 'HarbourMasters/Shipwright', exe: /^soh\.exe$/i,
     blurb: 'Ocarina of Time on PC with controller support, widescreen and an enhancements menu.', needs: 'Your own copy of Ocarina of Time' },
-  { id: '2ship2harkinian', name: '2 Ship 2 Harkinian', game: 'The Legend of Zelda: Majora’s Mask', repo: 'HarbourMasters/2ship2harkinian', exe: /2ship/i,
+  { id: '2ship2harkinian', group: G1, name: '2 Ship 2 Harkinian', game: 'The Legend of Zelda: Majora’s Mask', repo: 'HarbourMasters/2ship2harkinian', exe: /2ship/i,
     blurb: 'A second PC port of Majora’s Mask, from the Ship of Harkinian team.', needs: 'Your own copy of Majora’s Mask' },
-  { id: 'spaghettikart', name: 'Spaghetti Kart', game: 'Mario Kart 64', repo: 'HarbourMasters/SpaghettiKart', exe: /spaghetti/i,
-    blurb: 'Mario Kart 64 on PC with widescreen and online-style extras.', needs: 'Your own copy of Mario Kart 64' }
+  { id: 'spaghettikart', group: G1, name: 'Spaghetti Kart', game: 'Mario Kart 64', repo: 'HarbourMasters/SpaghettiKart', exe: /spaghetti/i,
+    blurb: 'Mario Kart 64 on PC with widescreen and online-style extras.', needs: 'Your own copy of Mario Kart 64' },
+  { id: 'starship', group: G1, name: 'Starship', game: 'Star Fox 64', repo: 'HarbourMasters/Starship', exe: /starship/i,
+    blurb: 'Star Fox 64 on PC, from the same team as Ship of Harkinian.', needs: 'Your own copy of Star Fox 64 (US 1.0 or 1.1 ROM)' },
+  { id: 'ghostship', group: G1, name: 'Ghostship', game: 'Super Mario 64', repo: 'HarbourMasters/Ghostship', exe: /ghostship|nautilus/i, pick: /win64/i,
+    blurb: 'Super Mario 64 on PC, built on the same engine as Ship of Harkinian.', needs: 'Your own copy of Super Mario 64 (US or JP ROM)' },
+  { id: 'openrct2', group: G2, name: 'OpenRCT2', game: 'RollerCoaster Tycoon 2', repo: 'OpenRCT2/OpenRCT2', exe: /^openrct2\.exe$/i, pick: /windows-portable-x64/i,
+    blurb: 'RollerCoaster Tycoon 2 rebuilt with bug fixes, high resolutions and multiplayer.', needs: 'Your own copy of RollerCoaster Tycoon 2 (or Classic)' },
+  { id: 'spacecadetpinball', group: G2, name: 'Space Cadet Pinball', game: '3D Pinball for Windows', repo: 'k4zmu2a/SpaceCadetPinball', exe: /spacecadetpinball/i, pick: /x64win\.zip/i,
+    blurb: 'The Windows XP pinball game, running on modern PCs.', needs: 'The original game’s data files (from a copy of Windows XP Pinball)' },
+  { id: 'cdda', group: G3, name: 'Cataclysm: Dark Days Ahead', game: 'Free turn-based survival roguelike', repo: 'CleverRaven/Cataclysm-DDA', exe: /cataclysm-tiles/i, pick: /with-graphics-and-sounds-x64/i,
+    blurb: 'A deep post-apocalyptic survival game with crafting and a huge sandbox world.', needs: 'Nothing, it’s free' },
+  { id: 'openra', group: G3, name: 'OpenRA', game: 'Command & Conquer, Red Alert and Dune 2000 style strategy', repo: 'OpenRA/OpenRA', exe: /^openra\.exe$/i, pick: /x64-winportable/i,
+    blurb: 'Open-source real-time strategy engine recreating classic Command & Conquer games.', needs: 'Nothing, it’s free' }
 ];
 
 const byId = (id) => CATALOG.find((c) => c.id === id) || null;
@@ -127,4 +140,4 @@ function createStore(opts) {
   return { latest, install, remove, findProgram, CATALOG };
 }
 
-module.exports = { createStore, CATALOG, byId, okHost };
+module.exports = { createStore, CATALOG, byId, okHost, pickAsset };

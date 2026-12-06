@@ -104,6 +104,17 @@ const exec = async (cmd, args) => { if (cmd === 'powershell.exe') execFileSync('
   assert.ok(fs.existsSync(path.join(TMP, 'apps', 'spaghettikart', 'keep-me.txt')) && fs.existsSync(path.join(TMP, 'apps')), '8 other games and the install folder stay');
   await rm.remove('shipofharkinian'); // already gone: fine
 
+  // 9) each catalog game picks the right Windows download out of its real release's file list (names copied from the real releases pages)
+  const { pickAsset } = require('../src/recomps');
+  const pick = (id, names) => (pickAsset(names.map((n) => ({ name: n })), byId(id).pick) || {}).name;
+  assert.strictEqual(pick('starship', ['Starship-Barnard-Alfa-Windows.zip', 'Starship-Barnard-Alfa-Linux.zip', 'Starship-Barnard-Alfa-Switch.zip']), 'Starship-Barnard-Alfa-Windows.zip', '9 starship');
+  assert.strictEqual(pick('ghostship', ['Nautilus-Alfa-Win64.zip', 'Nautilus-Alfa-Linux.zip', 'Nautilus-Alfa-Mac.zip', 'Nautilus-Alfa-Android.zip', 'Nautilus-Alfa-iOS.zip']), 'Nautilus-Alfa-Win64.zip', '9 ghostship');
+  assert.strictEqual(pick('openrct2', ['OpenRCT2-v0.5.6-windows-portable-x64.zip', 'OpenRCT2-v0.5.6-windows-portable-win32.zip', 'OpenRCT2-v0.5.6-windows-portable-arm64.zip', 'OpenRCT2-v0.5.6-windows-installer-x64.exe', 'OpenRCT2-v0.5.6-windows-symbols-win32.zip']), 'OpenRCT2-v0.5.6-windows-portable-x64.zip', '9 openrct2');
+  assert.strictEqual(pick('spacecadetpinball', ['SpaceCadetPinballx64Win.zip', 'SpaceCadetPinballx86Win.zip', 'SpaceCadetPinballx86WinXP.zip', 'SpaceCadetPinballMac.zip']), 'SpaceCadetPinballx64Win.zip', '9 pinball');
+  assert.strictEqual(pick('cdda', ['cdda-windows-with-graphics-and-sounds-x64-2026-09-19-2324.zip', 'cdda-windows-with-graphics-x64-2026-09-19-2324.zip', 'cdda-linux-tiles-x64.tar.gz']), 'cdda-windows-with-graphics-and-sounds-x64-2026-09-19-2324.zip', '9 cdda');
+  assert.strictEqual(pick('openra', ['OpenRA-release-20250330-x64-winportable.zip', 'OpenRA-release-20250330-x86-winportable.zip', 'OpenRA-release-20250330-x64.exe']), 'OpenRA-release-20250330-x64-winportable.zip', '9 openra');
+  assert.ok(CATALOG.every((c) => c.group), '9 every game has a row');
+
   fs.rmSync(TMP, { recursive: true, force: true });
   console.log('game store ok');
 })().catch((e) => { console.error(e); try { fs.rmSync(TMP, { recursive: true, force: true }); } catch (_) { /* ignore */ } process.exit(1); });

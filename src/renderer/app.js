@@ -645,7 +645,7 @@
   }
   // The dock, in order. These three are pages (LB/RB slide to them); the rest open something.
   // Clips come from Medal, which is Windows only: no Clips on a Mac.
-  const DOCK_NAVS = [['home', 'home', 'Home'], ['library', 'grid', 'My library'], ['search', 'search', 'Search'], ['clips', 'film', 'Clips'], ['tv', 'tv', 'Movies & TV'], ['youtube', 'playc', 'YouTube'], ['friends', 'users', 'Friends'], ['settings', 'gear', 'Settings']].filter((x) => !(IS_MAC && x[0] === 'clips'));
+  const DOCK_NAVS = [['home', 'home', 'Home'], ['library', 'grid', 'My library'], ['store', 'store', 'Game Store'], ['search', 'search', 'Search'], ['clips', 'film', 'Clips'], ['tv', 'tv', 'Movies & TV'], ['youtube', 'playc', 'YouTube'], ['friends', 'users', 'Friends'], ['settings', 'gear', 'Settings']].filter((x) => !(IS_MAC && (x[0] === 'clips' || x[0] === 'store')));
   const DOCK = DOCK_NAVS.map((x) => x[0]);
   const DOCK_VIEWS = ['home', 'library', 'settings'];
   function renderTop() {
@@ -3811,9 +3811,9 @@
           '<div class="sc-shade"></div><div class="sc-heroinfo"><div class="sc-eyebrow">' + (upd(f) ? 'Update ready' : f.installed ? 'Installed' : 'Free · Open source') + '</div><div class="sc-title">' + esc(f.name) + '</div><div class="sc-blurb">' + esc(f.blurb) + '</div></div></button>' +
           '<div class="store-side">' + side.map((c) => card(c, 'sc-side')).join('') + '</div></div>';
       }
-      h += '<h2 class="store-sec">' + title + '</h2>';
-      h += shown.length ? '<div class="store-cards">' + shown.map((c) => card(c, 'sc-card')).join('') + '</div>'
-        : '<p class="store-empty">' + (tab === 'updates' ? 'Everything is up to date.' : 'Nothing installed yet. Pick a game from Featured.') + '</p>';
+      if (!shown.length) return h + '<h2 class="store-sec">' + title + '</h2><p class="store-empty">' + (tab === 'updates' ? 'Everything is up to date.' : 'Nothing installed yet. Pick a game from Featured.') + '</p>';
+      const groups = []; shown.forEach((c) => { const g = c.group || 'Games'; let e = groups.find((x) => x[0] === g); if (!e) groups.push(e = [g, []]); e[1].push(c); });
+      groups.forEach(([g, items]) => { h += '<h2 class="store-sec">' + esc(tab === 'featured' ? g : title + ' · ' + g) + '</h2><div class="store-cards">' + items.map((c) => card(c, 'sc-card')).join('') + '</div>'; });
       return h;
     };
     const rail = () => [['featured', 'home', 'Featured'], ['installed', 'grid', 'Installed'], ['updates', 'plus', 'Updates']].map(([t, ic, l]) =>
@@ -4068,6 +4068,7 @@
         if (to === 'add') return openEdit(null);
         if (to === 'friends') return openFriends();
         if (to === 'clips') return openClips();
+        if (to === 'store') return gameStore();
         if (to === 'tv' || to === 'youtube') return openApp(to);
         if (to === 'search') { if (S.view !== 'library') go('library', 's-search'); return searchPrompt(); }
         return go(to);
