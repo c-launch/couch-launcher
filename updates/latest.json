@@ -1,6 +1,6 @@
 {
- "version": "1.29.12",
- "notes": "New Store: one place for every store's games (Steam catalog, Epic free games, GOG, Humble and more merged by game, Buy from… opens the real store), a full game page with details and screenshots, a search bar, its own themed background. Library: Xbox-style Jump back in row. Removed the co-op box from Home.",
- "file": "CouchLauncher-update-1.29.12.zip",
- "size": 540636
+ "version": "1.29.13",
+ "notes": "Store catalog is now sections of scrolling rows (like Xbox), and the Free PC games label is centered.",
+ "file": "CouchLauncher-update-1.29.13.zip",
+ "size": 540578
 }

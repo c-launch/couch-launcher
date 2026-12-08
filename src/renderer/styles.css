@@ -1249,7 +1249,7 @@ html .layer.store-layer, html.macos-look .layer.store-layer { align-items: stret
 .store-rail .spacer { flex: 1; }
 .store-railbtn { width: 7rem; height: 7rem; border-radius: var(--r-card); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.4rem; color: var(--sub); }
 .store-railbtn svg { width: 2.6rem; height: 2.6rem; }
-.store-railbtn span { font-size: 1.1rem; font-weight: 700; }
+.store-railbtn span { font-size: 1.1rem; font-weight: 700; text-align: center; line-height: 1.15; padding: 0 0.4rem; max-width: 100%; }
 .store-railbtn.on { background: var(--panel); color: var(--text); }
 .store-railbtn.focused { background: var(--panel-hover); color: var(--text); }
 .store-main { flex: 1; min-width: 0; overflow-y: auto; scrollbar-width: none; padding: 3.2rem 5.6rem 6rem 4.4rem; display: flex; flex-direction: column; gap: 2rem; }
@@ -1282,7 +1282,10 @@ html .layer.store-layer, html.macos-look .layer.store-layer { align-items: stret
 .sc-pill.up { background: var(--accent); color: var(--on-accent); }
 .sc-pill.busy { background: rgba(255,255,255,0.9); color: #111; }
 .store-sec { margin: 0.6rem 0 0; font-size: 2.2rem; font-weight: 800; }
-.store-cards { display: flex; flex-wrap: wrap; gap: 1.6rem; }
+.store-cards { display: flex; flex-wrap: nowrap; gap: 1.6rem; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; padding: 1.2rem 1rem 2rem; margin: -1.2rem -1rem -1rem; scroll-padding: 0 4rem; }
+.store-cards::-webkit-scrollbar { display: none; }
+.store-cards > .sc-card { flex: 0 0 auto; }
+.store-main > * { flex-shrink: 0; }
 .store-empty { font-size: 1.7rem; color: var(--sub); }
 .dialog.store-detail { width: 70rem; max-width: 92vw; }
 .store-detail .sd-game { margin: -0.6rem 0 0; font-size: 1.6rem; font-weight: 700; color: var(--sub); }
