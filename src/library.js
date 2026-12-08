@@ -25,6 +25,8 @@ const DEFAULT_SETTINGS = {
   pauseGame: true,       // pause the game while the guide or launcher is in front
   ownPopups: true,       // notifications as the launcher's own pop-ups (top right, above games); off: system notifications
   popSound: true,        // a soft sound with each pop-up
+  uiSounds: true,        // menu sounds: moving, selecting, going back, launching
+  achievePops: true,     // a pop-up (and sound) when you earn an achievement in the game that's running
   callOverlay: true,     // your Discord call on screen: who's in it, who's talking
   callSpot: 'top-left',  // where that sits: 'top-left' | 'middle-left' | 'bottom-left' | 'middle-right' | 'bottom-right'
   guideQuiet: false,     // (experimental) show the guide over a game that keeps the screen without taking it: not every game shows it

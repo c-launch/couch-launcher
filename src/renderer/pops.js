@@ -29,7 +29,7 @@
       el.classList.add('out');
       setTimeout(() => { el.remove(); els.delete(id); }, 280);
     }
-    let sound = false;
+    let sound = '';
     for (const t of list) {
       if (els.has(t.id)) continue;
       const el = document.createElement('div'); el.className = 'pop';
@@ -42,9 +42,9 @@
       const b = document.createElement('div'); b.className = 'b'; b.textContent = t.body || '';
       tx.appendChild(h); tx.appendChild(b); el.appendChild(ic); el.appendChild(tx);
       box.appendChild(el); els.set(t.id, el);
-      if (t.sound) sound = true;
+      if (t.sound) sound = t.kind === 'achievement' || sound === 'achievement' ? 'achievement' : 'notify';
     }
-    if (sound) chime();
+    if (sound) { if (!(window.Sfx && window.Sfx.play(sound, true))) chime(); }
   }
 
   // ---- the Discord call

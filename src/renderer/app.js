@@ -163,6 +163,7 @@
     const host = $('#toasts');
     const el = document.createElement('div');
     el.className = 'toast' + (isErr ? ' err' : '');
+    if (isErr && window.Sfx) window.Sfx.play('error');
     el.textContent = msg;
     host.appendChild(el);
     while (host.children.length > 3) host.firstChild.remove();
@@ -175,6 +176,7 @@
   function enqueue(fn) { const p = chain.then(fn); chain = p.catch(() => {}); return p; }
   let saveTimer = null;
   function save() {
+    try { if (window.Sfx) window.Sfx.configure(S.lib.settings); } catch (_) { /* fine */ }
     if (OVERLAY) return; // only the main launcher writes the library
     clearTimeout(saveTimer);
     saveTimer = setTimeout(() => {
@@ -1047,6 +1049,8 @@
           toggleHTML('c-nbat', 'Warn me when a controller battery is low', S.lib.settings.notifyBattery !== false, 'A pop-up, even during a game.', 'set-toggle', 'data-k="notifyBattery"') +
         toggleHTML('c-pops', 'Show notifications as Couch Launcher pop-ups', S.lib.settings.ownPopups !== false, 'Top right, above games and everything else. Off: regular ' + (IS_MAC ? 'Mac' : 'Windows') + ' notifications.', 'set-toggle', 'data-k="ownPopups"') +
         toggleHTML('c-popsnd', 'Play a sound with pop-ups', S.lib.settings.popSound !== false, '', 'set-toggle', 'data-k="popSound"') +
+        toggleHTML('c-uisnd', 'Menu sounds (moving, selecting, launching)', S.lib.settings.uiSounds !== false, '', 'set-toggle', 'data-k="uiSounds"') +
+        toggleHTML('c-achpop', 'Pop-up when you earn an achievement', S.lib.settings.achievePops !== false, 'Checks the game that’s running (Steam with your API key, RetroAchievements).', 'set-toggle', 'data-k="achievePops"') +
         '<button class="toggle-row" data-nav data-key="c-poptest" data-zone="body" data-action="pops-test"><span><div>Show a test pop-up</div><div class="d">See where they appear.</div></span><span class="status ok">Try it</span></button>' +
         toggleHTML('c-callov', 'Show my Discord call on screen', S.lib.settings.callOverlay !== false, 'Who’s in the call, lit up while they talk. Above games and the launcher. Needs Discord calls connected (guide › Friends).', 'set-toggle', 'data-k="callOverlay"') +
         toggleHTML('c-calltalk', 'Only show who’s talking', !!S.lib.settings.callTalkingOnly, 'Instead of everyone in the call.', 'set-toggle', 'data-k="callTalkingOnly"') +
@@ -1073,6 +1077,8 @@
         toggleHTML('c-nbat', 'Warn me when a controller battery is low', S.lib.settings.notifyBattery !== false, 'A pop-up, even during a game.', 'set-toggle', 'data-k="notifyBattery"') +
         toggleHTML('c-pops', 'Show notifications as Couch Launcher pop-ups', S.lib.settings.ownPopups !== false, 'Top right, above games and everything else. Off: regular ' + (IS_MAC ? 'Mac' : 'Windows') + ' notifications.', 'set-toggle', 'data-k="ownPopups"') +
         toggleHTML('c-popsnd', 'Play a sound with pop-ups', S.lib.settings.popSound !== false, '', 'set-toggle', 'data-k="popSound"') +
+        toggleHTML('c-uisnd', 'Menu sounds (moving, selecting, launching)', S.lib.settings.uiSounds !== false, '', 'set-toggle', 'data-k="uiSounds"') +
+        toggleHTML('c-achpop', 'Pop-up when you earn an achievement', S.lib.settings.achievePops !== false, 'Checks the game that’s running (Steam with your API key, RetroAchievements).', 'set-toggle', 'data-k="achievePops"') +
         '<button class="toggle-row" data-nav data-key="c-poptest" data-zone="body" data-action="pops-test"><span><div>Show a test pop-up</div><div class="d">See where they appear.</div></span><span class="status ok">Try it</span></button>' +
         toggleHTML('c-callov', 'Show my Discord call on screen', S.lib.settings.callOverlay !== false, 'Who’s in the call, lit up while they talk. Above games and the launcher. Needs Discord calls connected (guide › Friends).', 'set-toggle', 'data-k="callOverlay"') +
         toggleHTML('c-calltalk', 'Only show who’s talking', !!S.lib.settings.callTalkingOnly, 'Instead of everyone in the call.', 'set-toggle', 'data-k="callTalkingOnly"') +
@@ -1469,7 +1475,14 @@
     }
     return best;
   }
+  // Moving the highlight ticks (not when it can't go further).
   function move(dir) {
+    const before = currentFocus();
+    const r = moveFocus(dir);
+    if (window.Sfx && r !== false) { const after = currentFocus(); if (after && after !== before) window.Sfx.play('move'); }
+    return r;
+  }
+  function moveFocus(dir) {
     noteActivity();
     const top = topLayer();
     if (top && top.onMove && top.onMove(dir, currentFocus())) return true;
@@ -2159,6 +2172,7 @@
     const bg = art.hero
       ? '<div class="launch-art" style="background-image:' + esc(cssUrl(art.hero)) + '"></div>'
       : art.tile ? '<div class="launch-art blur" style="background-image:' + esc(cssUrl(art.tile)) + '"></div>' : '';
+    if (window.Sfx) window.Sfx.play('launch');
     const layer = openLayer({
       className: 'launching',
       html: '<div class="launch-bg" style="background-color:' + tileColor(g) + '">' + bg + '</div>' +
@@ -2471,6 +2485,7 @@
   async function openGuide(opts) {
     opts = opts || {};
     if (layers.some((l) => l.isGuide)) return;
+    if (window.Sfx) window.Sfx.play('guide');
     for (const l of layers.slice().reverse()) if (l.className === 'launching') closeLayer(l);
     let tab = opts.tab || 'games';
     let status = null;
@@ -4546,8 +4561,9 @@
     if (top && top.onButton && top.onButton(b)) return;
     const el = currentFocus();
     switch (b) {
-      case 'A': return activate(el);
+      case 'A': if (window.Sfx && el) window.Sfx.play('select'); return activate(el);
       case 'B':
+        if (window.Sfx && (top || S.view !== 'home')) window.Sfx.play('back');
         if (top) return top.onBack ? top.onBack() : closeLayer(top);
         if (TVAPP) return TV().open(); // Couch TV's Settings: back to what you were watching
         if (S.view === 'settings' && S.setTab === 'emulators') return activate({ dataset: { action: 'emu-back' } });
@@ -5006,6 +5022,7 @@
     S.lib = await api.load();
     window.__stage = 'ready';
     S.theme = window.applyTheme(S.lib.settings, false);
+    if (window.Sfx) window.Sfx.configure(S.lib.settings);
     requestAnimationFrame(pollPads);
     api.on('overlay:open', async (p) => {
       try { S.lib = await api.load(); S.theme = window.applyTheme(S.lib.settings, false); } catch (_) { /* keep last */ }
@@ -5062,6 +5079,7 @@
     refreshRa();
     if (typeof S.info.autostart === 'boolean') S.lib.settings.autostart = S.info.autostart;
     S.theme = window.applyTheme(S.lib.settings, false);
+    if (window.Sfx) window.Sfx.configure(S.lib.settings);
     renderView(false);
     requestAnimationFrame(pollPads);
     window.__stage = 'running';

@@ -1,6 +1,6 @@
 {
- "version": "1.29.13",
- "notes": "Store catalog is now sections of scrolling rows (like Xbox), and the Free PC games label is centered.",
- "file": "CouchLauncher-update-1.29.13.zip",
- "size": 540578
+ "version": "1.29.14",
+ "notes": "Sound effects: your guide-open, notification and achievement sounds, plus menu sounds (move, select, back, error, launch). New pop-up when you earn an achievement in the running game. Two new switches under Settings > Controllers.",
+ "file": "CouchLauncher-update-1.29.14.zip",
+ "size": 663105
 }

@@ -366,7 +366,7 @@ if (!app.requestSingleInstanceLock()) {
       // Mac: a panel is what can float over another app's full-screen space.
       // Its vibrancy frosts the game behind the guide, the way macOS frosts what's under its panels.
       ...(MAC ? { type: 'panel', vibrancy: 'fullscreen-ui', visualEffectState: 'active' } : {}),
-      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false }
+      webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, nodeIntegration: false, sandbox: true, backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required' }
     });
     overlay.setAlwaysOnTop(true, 'screen-saver');
     if (MAC) { try { overlay.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch (_) { /* older macOS */ } }
@@ -722,7 +722,8 @@ if (!app.requestSingleInstanceLock()) {
         contextIsolation: true,
         nodeIntegration: false,
         sandbox: true,
-        backgroundThrottling: false
+        backgroundThrottling: false,
+        autoplayPolicy: 'no-user-gesture-required' // menu sounds play from controller input, which isn't a click
       }
     });
     // Mac keeps a minimal menu, so Cmd+Q and Cmd+H still work.
@@ -1395,7 +1396,7 @@ if (!app.requestSingleInstanceLock()) {
   // a Windows notification plus a toast in the launcher.
   function notify(title, body, onClick, extra) {
     if (ownPops()) {
-      try { pops().toast({ title, body, icon: extra && extra.icon, from: extra && extra.from }); return; } catch (_) { /* the Windows way below */ }
+      try { pops().toast({ title, body, icon: extra && extra.icon, from: extra && extra.from, kind: extra && extra.kind }); return; } catch (_) { /* the Windows way below */ }
     }
     if (extra && extra.ownOnly) return;
     try {
@@ -2174,6 +2175,29 @@ if (!app.requestSingleInstanceLock()) {
     achCache.set(id, { at: Date.now(), value });
     return value;
   });
+
+  // Achievement pop-up: while a game runs, its achievements are checked now and then (Steam with your
+  // API key, RetroAchievements for emulators). A higher count than the last check pops the newest one,
+  // with the achievement sound. The first check only notes where you are.
+  const achSeen = new Map();
+  let achBusy = false;
+  async function achieveTick() {
+    if (achBusy || !running || running.pending || !lib || lib.settings.achievePops === false) return;
+    const g = lib.games.find((x) => x.id === running.gameId);
+    if (!g) return;
+    achBusy = true;
+    try {
+      let p = null;
+      const app = friendsLib.steamAppOf(g);
+      if (app && st().connected()) p = await st().achievements(app);
+      else if (g.launch && g.launch.type === 'emu') p = await ra().progress(g);
+      if (!p || !Number.isFinite(p.got)) return;
+      const before = achSeen.get(g.id);
+      achSeen.set(g.id, p.got);
+      if (before != null && p.got > before) notify('Achievement unlocked', (p.recent && p.recent[0] ? p.recent[0] + ' · ' : '') + g.title + (p.total ? ' (' + p.got + ' of ' + p.total + ')' : ''), null, { kind: 'achievement' });
+    } catch (_) { /* try again next time */ } finally { achBusy = false; }
+  }
+  setInterval(achieveTick, 90 * 1000);
 
   let media = null;
   const md = () => media || (media = createMedia(app.getPath('userData')));

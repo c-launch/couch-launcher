@@ -71,7 +71,7 @@ function createPops(o) {
     const w = wins[kind];
     if (!w || w.isDestroyed() || !ready[kind]) return false;
     w.webContents.send('pops', kind === 'toasts'
-      ? { toasts: shown.map((t) => ({ id: t.id, title: t.title, body: t.body, icon: t.icon, from: t.from, sound: t.sound })) }
+      ? { toasts: shown.map((t) => ({ id: t.id, title: t.title, body: t.body, icon: t.icon, from: t.from, sound: t.sound, kind: t.kind })) }
       : { voice: call, spot: spotOf() });
     if (kind === 'toasts') for (const s of shown) s.sound = false; // the sound plays once, when it first shows
     return true;
@@ -114,7 +114,7 @@ function createPops(o) {
     if (shown.some(same) || waiting.some(same)) return false;
     const icon = /^https:\/\/(cdn\.discordapp\.com|media\.discordapp\.net)\//.test(String((t && t.icon) || '')) ? String(t.icon) : null;
     if (waiting.length >= MAX_WAITING) waiting.shift();
-    waiting.push({ id: nextId++, title, body, icon, from: clean(t && t.from, 30), sound: !o.sound || !!o.sound(), until: 0 });
+    waiting.push({ id: nextId++, title, body, icon, from: clean(t && t.from, 30), sound: !o.sound || !!o.sound(), kind: t && t.kind === 'achievement' ? 'achievement' : '', until: 0 });
     pump();
     return true;
   }
