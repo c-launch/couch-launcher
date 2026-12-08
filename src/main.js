@@ -1896,6 +1896,27 @@ if (!app.requestSingleInstanceLock()) {
     if (!item) throw new Error('That deal isn’t there any more');
     return openDeal(item);
   });
+  // ---------- The Store (everything for sale, merged by game; Buy opens the real store's page) ----------
+  const shopLib = require('./shop');
+  let shopMod = null;
+  const sh = () => shopMod || (shopMod = shopLib.createShop());
+  const ownedSets = () => {
+    const apps = new Set(), names = new Set();
+    for (const g of lib.games) { if (g.hidden) continue; const a = friendsLib.steamAppOf(g); if (a) apps.add(a); names.add(dealsLib.normTitle(g.title)); }
+    return (x) => !!((x.steamAppID && apps.has(x.steamAppID)) || names.has(dealsLib.normTitle(x.title)));
+  };
+  const withOwned = (items) => { const own = ownedSets(); return items.map((x) => Object.assign({}, x, { owned: own(x) })); };
+  handle('shop:get', async (force) => {
+    const v = await sh().get(!!force);
+    return { at: v.at, hero: withOwned(v.hero), sections: v.sections.map((s) => ({ id: s.id, title: s.title, items: withOwned(s.items) })) };
+  });
+  handle('shop:search', async (q) => withOwned(await sh().search(q)));
+  handle('shop:details', (appid) => sh().details(String(appid || '')));
+  handle('shop:offers', (item) => sh().offers(item && typeof item === 'object' ? item : {}));
+  handle('shop:buy', (offer) => {
+    if (!offer || typeof offer !== 'object') throw new Error('No store page for that one');
+    return openDeal({ storeId: String(offer.storeId || ''), dealID: offer.dealID, slug: offer.slug, steamAppID: offer.steamAppID });
+  });
   handle('deals:watch', (id) => { const it = dl().find(String(id || '')); if (!it || !it.gameID) throw new Error('That game can’t be watched'); dl().watch(it); return dealsView(); });
   handle('deals:unwatch', (gameID) => { dl().unwatch(String(gameID || '')); return dealsView(); });
   function startDealsWatch() {

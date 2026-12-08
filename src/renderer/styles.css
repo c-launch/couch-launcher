@@ -1239,7 +1239,11 @@ html.style-dash #app.view-home .home-cards .card { flex: 1 1 0; width: auto; min
 html.style-dash #app.view-home .home-cards .card .s { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* ---------- Game Store ---------- */
-.layer.store-layer { background: var(--bg); align-items: stretch; justify-content: stretch; padding: 0; }
+html .layer.store-layer, html.macos-look .layer.store-layer { align-items: stretch; justify-content: stretch; padding: 0; backdrop-filter: none;
+  background:
+    radial-gradient(70rem 50rem at 92% -8%, color-mix(in srgb, var(--accent) 26%, transparent), transparent 70%),
+    radial-gradient(90rem 70rem at 8% 108%, color-mix(in srgb, var(--hero2) 70%, transparent), transparent 70%),
+    linear-gradient(160deg, color-mix(in srgb, var(--hero1) 55%, var(--bg)), var(--bg) 60%); }
 .store-shell { position: absolute; inset: 0; display: flex; }
 .store-rail { width: 9.6rem; flex-shrink: 0; display: flex; flex-direction: column; gap: 0.8rem; align-items: center; padding: 3.2rem 0 3rem; background: color-mix(in srgb, var(--panel-solid) 70%, transparent); border-right: 1px solid var(--border); }
 .store-rail .spacer { flex: 1; }
@@ -1284,3 +1288,55 @@ html.style-dash #app.view-home .home-cards .card .s { white-space: nowrap; overf
 .store-detail .sd-game { margin: -0.6rem 0 0; font-size: 1.6rem; font-weight: 700; color: var(--sub); }
 .store-artbtn { margin-left: auto; }
 .store-detail .dialog-foot .btn.danger { margin-right: auto; }
+
+/* Store: buy-from list */
+.store-detail .buy-list { display: flex; flex-direction: column; gap: 0.8rem; margin: 1.2rem 0 0.4rem; }
+.store-detail .buy-row { justify-content: flex-start; width: 100%; }
+
+/* Store: one game's page */
+.gd-layer .gd { position: absolute; inset: 0; overflow: hidden auto; background: #07090d; }
+.gd-bg { position: fixed; inset: 0; background-size: cover; background-position: center top; transition: background-image 0.2s; }
+.gd-shade { position: fixed; inset: 0; background: linear-gradient(90deg, rgba(5,7,10,0.97) 0%, rgba(5,7,10,0.88) 36%, rgba(5,7,10,0.25) 72%, rgba(5,7,10,0.1) 100%), linear-gradient(0deg, rgba(5,7,10,0.9), transparent 45%); }
+.gd-body { position: relative; padding: 7vh 6vw 8vh; max-width: 86rem; }
+.gd-eyebrow { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.14em; text-transform: uppercase; color: var(--accent); }
+.gd-title { font-size: clamp(3.6rem, 6vw, 6.4rem); line-height: 1.02; margin: 0.8rem 0 1.2rem; font-weight: 800; }
+.gd-sub { font-size: 1.6rem; opacity: 0.9; margin-bottom: 0.6rem; }
+.gd-score { display: inline-block; padding: 0.1rem 0.7rem; border-radius: 0.5rem; background: #6c3; color: #061; font-weight: 800; }
+.gd-desc { font-size: 1.7rem; line-height: 1.5; opacity: 0.9; margin: 1.6rem 0 2.4rem; max-width: 56rem; }
+.gd-row { display: flex; align-items: center; gap: 1.4rem; flex-wrap: wrap; }
+.gd-or { font-size: 1.2rem; font-weight: 800; opacity: 0.7; }
+.gd-buy { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; min-width: 18rem; padding: 1.3rem 2rem; border-radius: 0.6rem; background: rgba(255,255,255,0.12); color: #fff; border: 0.25rem solid transparent; text-align: left; }
+.gd-buy.first { background: rgba(255,255,255,0.2); }
+.gd-btn-top { font-size: 1.3rem; font-weight: 800; letter-spacing: 0.08em; }
+.gd-btn-price { font-size: 2rem; font-weight: 800; }
+.gd-btn-price s { opacity: 0.55; font-size: 1.5rem; font-weight: 600; }
+.gd-small { width: 6rem; height: 6rem; border-radius: 0.6rem; background: rgba(255,255,255,0.12); color: #fff; border: 0.25rem solid transparent; display: grid; place-items: center; }
+.gd-small svg { width: 2.6rem; height: 2.6rem; }
+.gd-buy.focused, .gd-small.focused, .gd-shot.focused { border-color: #fff; background: rgba(255,255,255,0.28); transform: scale(1.04); }
+.gd-none { font-size: 1.6rem; opacity: 0.8; }
+.gd-note { font-size: 1.25rem; opacity: 0.65; margin-top: 1.4rem; max-width: 56rem; }
+.gd-h { font-size: 2rem; margin: 3.2rem 0 1.2rem; }
+.gd-shots { display: flex; gap: 1.2rem; overflow-x: auto; padding: 0.6rem 0.4rem 1.2rem; }
+.gd-shot { flex: 0 0 auto; width: 30rem; aspect-ratio: 16/9; border-radius: 0.6rem; background-size: cover; background-position: center; border: 0.25rem solid transparent; }
+
+/* Store: search bar */
+.store-searchbar { display: flex; align-items: center; gap: 1.2rem; width: min(60rem, 100%); margin: 0 0 2rem; padding: 1.3rem 2rem; border-radius: 99px; background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.75); font-size: 1.7rem; border: 0.25rem solid transparent; text-align: left; }
+.store-searchbar svg { width: 2.4rem; height: 2.4rem; flex: none; }
+.store-searchbar.has { color: #fff; }
+.store-searchbar.focused { border-color: #fff; background: rgba(255,255,255,0.2); }
+
+/* ---------- Library: Xbox-style "Jump back in" row and section headings ---------- */
+.lib-sec { margin: 0.4rem 0 1.4rem 0.2rem; font-size: 2.2rem; font-weight: 800; display: flex; align-items: baseline; gap: 1rem; }
+.lib-sec span { font-size: 1.5rem; font-weight: 600; color: var(--sub); }
+.jump-row { display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 1.6rem; margin-bottom: 3.2rem; padding: 0.6rem 0.6rem 1rem; }
+.jump-row:has(.jcard:nth-child(1):last-child) { grid-template-columns: 1fr; }
+.jcard { position: relative; height: 21rem; border-radius: var(--r-card, 1.2rem); overflow: hidden; background: var(--tile-bg, var(--panel-solid)); color: #fff; transition: transform var(--t-fast) ease, box-shadow var(--t-fast) ease; }
+.jcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity var(--t-med) ease; }
+.jcard img.loaded { opacity: 1; }
+.jshade { position: absolute; inset: 0; background: linear-gradient(0deg, rgba(5,8,12,0.88), rgba(5,8,12,0.1) 60%); }
+.jinfo { position: absolute; left: 0; right: 0; bottom: 0; padding: 1.6rem 1.8rem; }
+.jt { font-size: 2rem; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jcard.first .jt { font-size: 2.6rem; }
+.js { font-size: 1.3rem; opacity: 0.8; margin-top: 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.jcard.focused { transform: scale(1.04); box-shadow: 0 0 0 0.35rem #fff, 0 1.8rem 4rem rgba(0,0,0,0.5); z-index: 2; }
+#app.view-library .gitem .tile.focused { box-shadow: 0 0 0 0.3rem #fff, 0 1.8rem 4rem rgba(0,0,0,0.5); }

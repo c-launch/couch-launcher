@@ -645,7 +645,7 @@
   }
   // The dock, in order. These three are pages (LB/RB slide to them); the rest open something.
   // Clips come from Medal, which is Windows only: no Clips on a Mac.
-  const DOCK_NAVS = [['home', 'home', 'Home'], ['library', 'grid', 'My library'], ['store', 'store', 'Game Store'], ['search', 'search', 'Search'], ['clips', 'film', 'Clips'], ['tv', 'tv', 'Movies & TV'], ['youtube', 'playc', 'YouTube'], ['friends', 'users', 'Friends'], ['settings', 'gear', 'Settings']].filter((x) => !(IS_MAC && (x[0] === 'clips' || x[0] === 'store')));
+  const DOCK_NAVS = [['home', 'home', 'Home'], ['library', 'grid', 'My library'], ['store', 'store', 'Store'], ['search', 'search', 'Search'], ['clips', 'film', 'Clips'], ['tv', 'tv', 'Movies & TV'], ['youtube', 'playc', 'YouTube'], ['friends', 'users', 'Friends'], ['settings', 'gear', 'Settings']].filter((x) => !(IS_MAC && x[0] === 'clips'));
   const DOCK = DOCK_NAVS.map((x) => x[0]);
   const DOCK_VIEWS = ['home', 'library', 'settings'];
   function renderTop() {
@@ -765,7 +765,6 @@
   function homeHTML() {
     const list = homeList();
     const n = games().length;
-    const coop = games().filter((g) => g.coop).length;
     let tiles;
     if (!list.length) {
       tiles = '<button class="tile special big" data-nav data-key="h-setup" data-zone="tiles" data-lock="tiles" data-action="go-settings" data-tab="platforms">' + icon('gear') + 'Set up platforms</button>' +
@@ -778,7 +777,6 @@
       ['c-lib', 'grid', 'My library', n + ' game' + (n === 1 ? '' : 's'), 'data-action="nav" data-to="library"'],
       ['c-store', 'store', 'Stores', IS_MAC ? 'Steam, Epic' : 'Steam, Xbox, Epic', 'data-action="stores"'],
       ['c-add', 'plus', 'Add a game', 'Any program or game file', 'data-action="add"'],
-      ['c-coop', 'users', 'Collections', (coop ? coop + ' co-op' : 'Co-op') + (collections().length ? ' · ' + collections().length + ' more' : ', your groups'), 'data-action="collections"'],
       ['c-set', 'palette', 'Customize', 'Themes, platforms, startup', 'data-action="go-settings" data-tab="themes"']
     ];
     return '<div class="hero"><div class="eyebrow" id="hero-eyebrow"></div><h1 id="hero-title"></h1><div class="meta" id="hero-meta"></div></div>' +
@@ -904,6 +902,16 @@
       h += '<div class="empty"><b>' + (S.libSearch ? 'No games match “' + esc(S.libSearch) + '”' : games().length ? 'Nothing here yet' : 'Your library is empty') + '</b>' +
         (S.libFilter === 'hidden' ? 'Hidden games show up here.' : S.libFilter === 'coop' ? 'Open a game’s options and turn on Co-op to see it here.' : S.libFilter === 'fav' ? 'Open a game’s options and add it to favorites.' : 'Set up your platforms or add a game yourself.') + '</div>';
     } else {
+      // Like Xbox's "Jump back in": your latest games as big cards above the full grid.
+      const jump = S.libFilter === 'all' && !S.libSearch && S.libSort === 'recent' ? games().filter((g) => g.lastPlayed).sort((x, y) => y.lastPlayed - x.lastPlayed).slice(0, 4) : [];
+      if (jump.length) {
+        h += '<h2 class="lib-sec">Jump back in</h2><div class="jump-row">' + jump.map((g, i) => {
+          const a = g.art && (g.art.hero || g.art.tile);
+          return '<button class="jcard' + (i === 0 ? ' first' : '') + '" data-nav data-key="j-' + esc(g.id) + '" data-zone="jump" data-game="' + esc(g.id) + '" data-action="play" style="--tile-bg:' + tileColor(g) + '" aria-label="' + esc(g.title) + '">' +
+            (a ? '<img src="' + esc(fileUrl(a)) + '" alt="" decoding="async">' : '') + '<div class="jshade"></div><div class="jinfo"><div class="jt">' + esc(g.title) + '</div><div class="js">' +
+            esc([fmtWhen(g.lastPlayed), fmtPlay(g.playtime)].filter(Boolean).join(' · ') || 'Ready to play') + '</div></div></button>';
+        }).join('') + '</div><h2 class="lib-sec">All games <span>' + list.length + '</span></h2>';
+      }
       h += '<div class="grid">' + list.map((g) => '<div class="gitem">' + tileHTML(g, { key: 'g-' + g.id, zone: 'grid', badge: true }) + '<div class="name">' + esc(g.title) + '</div></div>').join('') + '</div>';
     }
     return h;
@@ -3780,6 +3788,134 @@
 
   // Game Store: free open-source PC versions of console games, installed from the developers' own GitHub.
   // Nothing here includes game files: each game asks for your own copy the first time it opens.
+  // ---------- The Store: what's for sale at every store, merged by game. Buy opens the real store. ----------
+  async function shopStore() {
+    let data = null, tab = 'store', found = [], query = '', layer = null, failed = '';
+    const money = (n) => (n === 0 ? 'Free' : '$' + Number(n).toFixed(2));
+    const find = (k) => {
+      for (const sec of (data ? data.sections : [])) { const x = sec.items.find((i) => sec.id + '-' + i.key === k); if (x) return x; }
+      return found.find((i) => 'q-' + i.key === k) || (data && data.hero.find((i) => 'h-' + i.key === k)) || null;
+    };
+    const hue = (t) => { let h = 0; for (const ch of t) h = (h * 31 + ch.charCodeAt(0)) % 360; return h; };
+    const cover = (x, wide) => {
+      const imgs = (wide ? [x.image, x.tile] : [x.tile, x.image]).filter(Boolean).map((u) => 'url(\'' + esc(u) + '\')').join(',');
+      const h = hue(x.key);
+      return '<div class="sc-art" style="background-image:' + (imgs ? imgs + ',' : '') + 'linear-gradient(135deg,hsl(' + h + ' 58% 34%),hsl(' + ((h + 50) % 360) + ' 62% 16%))"></div>';
+    };
+    const pillText = (x) => x.owned ? 'In your library' : x.soon ? 'Coming soon' : x.price == null ? '' : x.free ? 'Free' : x.savings ? '-' + x.savings + '%  ' + money(x.price) : money(x.price);
+    const pill = (x) => { const t = pillText(x); return t ? '<span class="sc-pill' + (x.owned ? ' ok' : x.free || x.savings ? ' up' : '') + '">' + esc(t) + '</span>' : ''; };
+    const where = (x) => x.soon ? 'Not out yet' : x.stores && x.stores.length ? (x.stores.length > 1 ? x.stores.length + ' stores · from ' + money(x.price) : x.stores[0]) : (x.from != null ? 'from ' + money(x.from) : 'See where to buy');
+    const card = (x, pre, cls) => '<button class="' + cls + '" data-nav data-key="' + pre + '-' + x.key + '" data-zone="store" data-act="open" data-k="' + pre + '-' + x.key + '">' + cover(x, cls !== 'sc-card') +
+      '<div class="sc-label"><div class="sc-name">' + esc(x.title) + '</div><div class="sc-game">' + esc(where(x)) + '</div></div>' + pill(x) + '</button>';
+    const main = () => {
+      let h = '<div class="store-top"><h1>Store</h1><span>Steam, Epic, GOG, Humble and more in one place. Buying opens the store’s own page.</span></div>' +
+        '<button class="store-searchbar' + (query ? ' has' : '') + '" data-nav data-key="sr-bar" data-zone="store" data-act="tab" data-tab="search">' + icon('search') + '<span>' + (query ? esc(query) : 'Search every store…') + '</span></button>';
+      if (tab === 'search') {
+        h += '<h2 class="store-sec">' + (query ? 'Results for “' + esc(query) + '”' : 'Search') + '</h2>';
+        if (!query) return h + '<p class="store-empty">Choose Search on the left to look for any game.</p>';
+        if (failed) return h + '<p class="store-empty">' + esc(failed) + '</p>';
+        if (!found.length) return h + '<p class="store-empty">Nothing found. Try another name.</p>';
+        return h + '<div class="store-cards">' + found.map((x) => card(x, 'q', 'sc-card')).join('') + '</div>';
+      }
+      if (!data) return h + '<p class="store-empty">' + (failed ? esc(failed) : 'Loading the stores…') + '</p>';
+      const hero = data.hero[0], side = data.hero.slice(1, 3);
+      if (hero) h += '<div class="store-feat"><button class="sc-hero" data-nav data-key="h-' + hero.key + '" data-zone="store" data-act="open" data-k="h-' + hero.key + '">' + cover(hero, true) +
+        '<div class="sc-shade"></div><div class="sc-heroinfo"><div class="sc-eyebrow">Top seller</div><div class="sc-title">' + esc(hero.title) + '</div><div class="sc-blurb">' + esc((hero.stores && hero.stores.length ? hero.stores.join(' · ') : where(hero)) + (pillText(hero) ? '  —  ' + pillText(hero) : '')) + '</div></div></button>' +
+        '<div class="store-side">' + side.map((x) => card(x, 'h', 'sc-side')).join('') + '</div></div>';
+      for (const sec of data.sections) h += '<h2 class="store-sec">' + esc(sec.title) + '</h2><div class="store-cards">' + sec.items.map((x) => card(x, sec.id, 'sc-card')).join('') + '</div>';
+      return h;
+    };
+    const rail = () => [['store', 'store', 'Store'], ['search', 'search', 'Search']].map(([t, ic, l]) =>
+      '<button class="store-railbtn' + (tab === t ? ' on' : '') + '" data-nav data-key="sr-' + t + '" data-zone="rail" data-act="tab" data-tab="' + t + '" aria-label="' + l + '">' + icon(ic) + '<span>' + l + '</span></button>').join('') +
+      (IS_MAC ? '' : '<button class="store-railbtn" data-nav data-key="sr-ports" data-zone="rail" data-act="ports" aria-label="Free PC games">' + icon('plus') + '<span>Free PC games</span></button>') +
+      '<div class="spacer"></div><button class="store-railbtn" data-nav data-key="sr-close" data-zone="rail" data-act="close" aria-label="Back">' + icon('back') + '<span>Back</span></button>';
+    const draw = (focusKey) => {
+      $('.store-rail', layer.el).innerHTML = rail();
+      $('.store-main', layer.el).innerHTML = main();
+      const f = focusKey && $('[data-key="' + cssEsc(focusKey) + '"]', layer.el);
+      if (f) setFocus(f, { instant: true });
+    };
+    // One game's own page: big art, who made it, what it is, where to buy it (cheapest first), screenshots.
+    // Choosing a store opens that store's own page; nothing is bought in the launcher.
+    function buyDialog(x) {
+      let offers = (x.offers || []).slice(), det = null, shot = null, dl = null, done = null;
+      if (!offers.length && x.steamAppID) offers = [{ storeId: '1', store: 'Steam', price: null, steamAppID: x.steamAppID }];
+      const bits = () => [det && det.developers && det.developers[0], det && det.genres && det.genres.slice(0, 2).join(' / '), det && det.released].filter(Boolean).join('   •   ');
+      const html = () => {
+        const bg = (shot || (det && det.hero) || x.image || '');
+        const rate = det && (det.score ? '<span class="gd-score">' + det.score + '</span> Metacritic' : '') + (det && det.reviews ? (det.score ? '   •   ' : '') + det.reviews.toLocaleString() + ' Steam reviews' : '');
+        const buy = offers.map((o, i) => (i ? '<span class="gd-or">-OR-</span>' : '') + '<button class="gd-buy' + (i === 0 ? ' first' : '') + '" data-nav data-key="bd-' + i + '" data-zone="gd" data-act="buy" data-i="' + i + '"><span class="gd-btn-top">' + (o.price === 0 ? 'GET FREE' : o.price == null ? 'VIEW' : 'BUY') + ' · ' + esc(o.store).toUpperCase() + '</span>' +
+          (o.price == null ? '' : '<span class="gd-btn-price">' + (o.savings && o.normal > o.price ? '<s>' + money(o.normal) + '</s> ' : '') + money(o.price) + '</span>') + '</button>').join('');
+        const shots = det && det.screenshots && det.screenshots.length ? '<h3 class="gd-h">Screenshots</h3><div class="gd-shots">' + det.screenshots.map((sh, i) => '<button class="gd-shot" data-nav data-key="bs-' + i + '" data-zone="gd" data-act="shot" data-i="' + i + '" style="background-image:url(\'' + esc(sh.thumb) + '\')" aria-label="Screenshot ' + (i + 1) + '"></button>').join('') + '</div>' : '';
+        return '<div class="gd"><div class="gd-bg" style="background-image:url(\'' + esc(bg) + '\')"></div><div class="gd-shade"></div><div class="gd-body">' +
+          '<div class="gd-eyebrow">' + (x.owned ? 'In your library' : x.soon ? 'Coming soon' : x.free ? 'Free' : x.savings ? 'On sale -' + x.savings + '%' : 'Store') + '</div>' +
+          '<h1 class="gd-title">' + esc(x.title) + '</h1>' +
+          (bits() ? '<div class="gd-sub">' + esc(bits()) + '</div>' : '') + (rate ? '<div class="gd-sub">' + rate + '</div>' : '') +
+          '<p class="gd-desc">' + (det && det.description ? esc(det.description) : det === null ? 'Loading details…' : 'No more details for this one.') + '</p>' +
+          '<div class="gd-row">' + (buy || '<span class="gd-none">' + (x.soon ? 'Not on sale yet' : 'No store listed it right now') + '</span>') + '<button class="gd-small" data-nav data-key="bd-back" data-zone="gd" data-act="close" aria-label="Back">' + icon('back') + '</button></div>' +
+          (offers.length ? '<div class="gd-note">' + (offers.length > 1 ? 'Sold at ' + offers.length + ' stores. ' : '') + 'Prices in US dollars. The store’s own page opens and you pay there, nothing is bought in the launcher.</div>' : '') +
+          (det && (det.age || det.notes) ? '<div class="gd-note">' + (det.age ? 'Age ' + det.age + '+. ' : '') + esc(det.notes || '') + '</div>' : '') +
+          shots + '</div></div>';
+      };
+      const draw = (focusKey) => {
+        const f0 = focusKey || (currentFocus() && currentFocus().dataset.key);
+        dl.el.innerHTML = html();
+        const f = f0 && $('[data-key="' + cssEsc(f0) + '"]', dl.el); if (f) setFocus(f, { instant: true });
+      };
+      const p = new Promise((resolve) => { done = resolve; });
+      dl = openLayer({
+        className: 'store-layer gd-layer',
+        html: html(), focus: offers.length ? 'bd-0' : 'bd-back',
+        onActivate: (el) => {
+          const act = el.dataset.act;
+          if (act === 'shot') { shot = det.screenshots[Number(el.dataset.i)].full; return draw(el.dataset.key); }
+          closeLayer(dl); done(act === 'buy' ? offers[Number(el.dataset.i)] : null);
+        },
+        onBack: () => { closeLayer(dl); done(null); }
+      });
+      // Every store's price and the game's details arrive a moment later and fill the page in.
+      api.shopOffers({ title: x.title, steamAppID: x.steamAppID, gameID: x.gameID, offers: x.offers }).then((o) => { if (o && o.length && layers.includes(dl)) { offers = o; draw(); } }).catch(() => {});
+      (x.steamAppID ? api.shopDetails(x.steamAppID).catch(() => null) : Promise.resolve(null)).then((d) => { det = d || false; if (layers.includes(dl)) draw(); });
+      return p;
+    }
+    async function load(force) {
+      failed = '';
+      try { data = await api.shopGet(!!force); } catch (e) { data = null; failed = 'Couldn’t reach the stores. Check your internet, then open the Store again. (' + e.message + ')'; }
+      if (layers.includes(layer)) { const f = currentFocus(); draw(f && f.dataset.key); }
+    }
+    layer = openLayer({
+      className: 'store-layer',
+      html: '<div class="store-shell"><nav class="store-rail"></nav><div class="store-main"></div></div>',
+      focus: null,
+      onActivate: async (el) => {
+        const act = el.dataset.act;
+        if (act === 'close') return closeLayer(layer);
+        if (act === 'ports') return gameStore();
+        if (act === 'tab') {
+          if (el.dataset.tab === 'search') {
+            const q = await osk('Search every store', query, 'Game name');
+            if (q === null) return;
+            tab = 'search'; query = q.trim(); found = []; failed = '';
+            if (query.length >= 2) { draw('sr-search'); try { found = await api.shopSearch(query); } catch (e) { failed = 'Couldn’t search right now. (' + e.message + ')'; } }
+            return draw(found.length ? 'q-' + found[0].key : 'sr-search');
+          }
+          tab = el.dataset.tab; return draw('sr-' + tab);
+        }
+        if (act === 'open') {
+          const k = el.dataset.k, x = find(k);
+          if (!x) return;
+          const offer = await buyDialog(x);
+          if (offer) {
+            try { await api.shopBuy(offer); toast('Opening ' + offer.store + '…'); } catch (e) { toast(e.message, true); }
+          }
+          const f = $('[data-key="' + cssEsc(k) + '"]', layer.el); if (f) setFocus(f, { instant: true });
+        }
+      }
+    });
+    draw('sr-store');
+    load(false);
+  }
+
   async function gameStore() {
     if (IS_MAC) return toast('The Game Store is Windows-only for now', true);
     let list = [];
@@ -3899,14 +4035,14 @@
 
   async function storesMenu() {
     const pick = await openMenu('Stores', [
-      ...(IS_MAC ? [] : [{ id: 'gamestore', label: 'Game Store (free PC versions of console games)', icon: 'plus' }]),
+      { id: 'gamestore', label: 'Store (every store’s games, one place)', icon: 'plus' },
       { id: 'steam', label: 'Steam Store (Big Picture)', icon: 'store' },
       { id: 'xbox', label: 'Xbox app (Game Pass)', icon: 'store' },
       { id: 'msstore', label: 'Microsoft Store', icon: 'store' },
       { id: 'epic', label: 'Epic Games Store', icon: 'store' }
     ].filter((x) => !(IS_MAC && (x.id === 'xbox' || x.id === 'msstore'))));
     if (!pick) return;
-    if (pick === 'gamestore') return gameStore();
+    if (pick === 'gamestore') return shopStore();
     try { await api.openStore(pick); toast('Opening ' + { steam: 'the Steam Store', xbox: 'the Xbox app', msstore: 'the Microsoft Store', epic: 'the Epic Games Store' }[pick]); }
     catch (e) { toast(e.message, true); }
   }
@@ -4068,7 +4204,7 @@
         if (to === 'add') return openEdit(null);
         if (to === 'friends') return openFriends();
         if (to === 'clips') return openClips();
-        if (to === 'store') return gameStore();
+        if (to === 'store') return shopStore();
         if (to === 'tv' || to === 'youtube') return openApp(to);
         if (to === 'search') { if (S.view !== 'library') go('library', 's-search'); return searchPrompt(); }
         return go(to);

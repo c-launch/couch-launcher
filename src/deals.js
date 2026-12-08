@@ -294,4 +294,4 @@ function openUrl(item, hasEpic) {
   return null;
 }
 
-module.exports = { createDeals, parseEpic, parseGiveaways, parseDeals, parseWatch, openUrl, normTitle, STORE_IDS };
+module.exports = { createDeals, parseEpic, parseGiveaways, parseDeals, parseWatch, csDeal, openUrl, normTitle, STORE_IDS, STORE_NAMES };

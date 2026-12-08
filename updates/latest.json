@@ -1,6 +1,6 @@
 {
- "version": "1.29.11",
- "notes": "Game Store in the top dock (Windows), now with 10 games in three rows: console games on PC (adds Starship and Ghostship), PC classics (OpenRCT2, Space Cadet Pinball) and free games (Cataclysm, OpenRA).",
- "file": "CouchLauncher-update-1.29.11.zip",
- "size": 530734
+ "version": "1.29.12",
+ "notes": "New Store: one place for every store's games (Steam catalog, Epic free games, GOG, Humble and more merged by game, Buy from… opens the real store), a full game page with details and screenshots, a search bar, its own themed background. Library: Xbox-style Jump back in row. Removed the co-op box from Home.",
+ "file": "CouchLauncher-update-1.29.12.zip",
+ "size": 540636
 }
