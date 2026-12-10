@@ -1,9 +1,9 @@
 'use strict';
-// Sound effects. Three are recorded files (sounds/*.mp3: the guide opening, a pop-up, an
-// achievement); the small menu sounds are made here from plain tones, so there are no more files.
+// Sound effects. Two are recorded files (sounds/*.mp3: a pop-up, an achievement); the menu sounds
+// and the guide's swell are made here from plain tones, so there are no more files.
 // Sfx.play('move' | 'select' | 'back' | 'error' | 'launch' | 'toggle' | 'guide' | 'notify' | 'achievement')
 (function () {
-  const FILES = { guide: ['sounds/guide_open.mp3', 0.9], notify: ['sounds/notification.mp3', 0.8], achievement: ['sounds/achievement.mp3', 0.9] };
+  const FILES = { notify: ['sounds/notification.mp3', 0.8], achievement: ['sounds/achievement.mp3', 0.9] };
   // name: [[frequency Hz, start s, length s, loudness, wave], ...]
   const TONES = {
     move: [[1400, 0, 0.035, 0.05, 'sine']],
@@ -31,9 +31,25 @@
       const o = c.createOscillator(), g = c.createGain();
       o.type = wave; o.frequency.value = f;
       g.gain.setValueAtTime(0.0001, t + at);
-      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * volume), t + at + 0.012);
+      g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * 2.2 * volume), t + at + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, t + at + len);
       o.connect(g); g.connect(c.destination); o.start(t + at); o.stop(t + at + len + 0.03);
+    }
+  }
+  // The guide opening: a warm swell. Three soft low tones (G, D and G) rise and fade together in under half a
+  // second. No pitch movement, no noise, nothing high.
+  function swell() {
+    const c = ensureCtx();
+    if (!c) return;
+    if (c.state === 'suspended') c.resume().catch(() => {});
+    const t = c.currentTime, len = 0.4;
+    for (const [f, peak] of [[196, 0.13], [294, 0.09], [392, 0.026]]) {
+      const curve = new Float32Array(256);
+      for (let i = 0; i < curve.length; i++) curve[i] = Math.pow(Math.sin(Math.PI * Math.pow(i / (curve.length - 1), 0.7)), 2) * peak * volume;
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = 'sine'; o.frequency.value = f;
+      g.gain.setValueCurveAtTime(curve, t, len);
+      o.connect(g); g.connect(c.destination); o.start(t); o.stop(t + len + 0.03);
     }
   }
   function file(name) {
@@ -59,11 +75,11 @@
         const now = Date.now();
         if (name === 'move' && now - (last.move || 0) < 45) return false;
         last[name] = now;
-        if (FILES[name]) file(name); else if (TONES[name]) tones(name); else return false;
+        if (FILES[name]) file(name); else if (name === 'guide') swell(); else if (TONES[name]) tones(name); else return false;
         return true;
       } catch (_) { return false; /* no sound device */ }
     },
-    names: () => Object.keys(FILES).concat(Object.keys(TONES))
+    names: () => Object.keys(FILES).concat(Object.keys(TONES), ['guide'])
   };
   window.Sfx = Sfx;
 })();

@@ -1,6 +1,6 @@
 {
- "version": "1.29.14",
- "notes": "Sound effects: your guide-open, notification and achievement sounds, plus menu sounds (move, select, back, error, launch). New pop-up when you earn an achievement in the running game. Two new switches under Settings > Controllers.",
- "file": "CouchLauncher-update-1.29.14.zip",
- "size": 663105
+ "version": "1.29.15",
+ "notes": "Guide sound is now a warm, soft swell made in the launcher (your guide recording is replaced).",
+ "file": "CouchLauncher-update-1.29.15.zip",
+ "size": 657365
 }
