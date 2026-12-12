@@ -1343,3 +1343,7 @@ html .layer.store-layer, html.macos-look .layer.store-layer { align-items: stret
 .js { font-size: 1.3rem; opacity: 0.8; margin-top: 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .jcard.focused { transform: scale(1.04); box-shadow: 0 0 0 0.35rem #fff, 0 1.8rem 4rem rgba(0,0,0,0.5); z-index: 2; }
 #app.view-library .gitem .tile.focused { box-shadow: 0 0 0 0.3rem #fff, 0 1.8rem 4rem rgba(0,0,0,0.5); }
+
+/* Store pages: no scroll bars (the controller moves the page) */
+.store-main, .gd-layer .gd, .gd-shots { scrollbar-width: none; }
+.store-main::-webkit-scrollbar, .gd-layer .gd::-webkit-scrollbar, .gd-shots::-webkit-scrollbar { display: none; }

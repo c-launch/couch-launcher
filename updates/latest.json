@@ -1,6 +1,6 @@
 {
- "version": "1.29.15",
- "notes": "Guide sound is now a warm, soft swell made in the launcher (your guide recording is replaced).",
- "file": "CouchLauncher-update-1.29.15.zip",
- "size": 657365
+ "version": "1.29.16",
+ "notes": "Guide: one press no longer re-opens it right after closing; the guide takes the controller reliably. Store and game page now scroll with the controller (screenshots row too), scroll bars hidden.",
+ "file": "CouchLauncher-update-1.29.16.zip",
+ "size": 658226
 }

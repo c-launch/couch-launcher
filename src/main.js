@@ -164,7 +164,9 @@ if (!app.requestSingleInstanceLock()) {
   }
   function feedPads(gp) {
     if (overlayShown()) {
-      if (MAC || !overlayInFront()) sendOverlay('pad:ext', gp);
+      // Always: the guide reads this when its own page wasn't given the controller (in front or not), and its own
+      // reading otherwise. (It uses this one while it is arriving, so nothing is pressed twice.)
+      sendOverlay('pad:ext', gp);
       return;
     }
     if (!wantFront || !win || win.isDestroyed() || !win.isVisible() || win.isMinimized() || win.isFocused()) return;
@@ -409,6 +411,9 @@ if (!app.requestSingleInstanceLock()) {
       if (w32) w32.forceForeground(w32.hwndOf(overlay));
       if (MAC) { try { overlay.moveTop(); } catch (_) { /* fine */ } app.focus({ steal: true }); }
       overlay.focus();
+      // The window being in front isn't enough: its page needs the keyboard focus too, or Chromium gives it no controller
+      // (the guide then answered only to the mouse).
+      try { overlay.webContents.focus(); } catch (_) { /* fine */ }
     }
     setTimeout(updatePause, 150); // after the game has seen it lost focus
   }
@@ -438,8 +443,10 @@ if (!app.requestSingleInstanceLock()) {
   }
   // Hiding it hands focus back to the game underneath.
   // refocus: back to the game (B / Resume / Xbox button). Not when something else opens next.
+  let overlayClosedAt = 0; // when the guide was last put away (the launcher window getting the focus then must not open it again)
   function hideOverlay(refocus) {
     if (!overlayShown()) return;
+    overlayClosedAt = Date.now();
     overlay.webContents.send('overlay:closed');
     const r = running;
     // Unpause first, so the game is awake when it gets focus back.
@@ -516,8 +523,14 @@ if (!app.requestSingleInstanceLock()) {
     });
   }
   // Xbox button / View + Menu / Ctrl+Alt+Home.
+  let lastGuideAt = 0;
   function guidePressed() {
     if (!win || win.isDestroyed()) return;
+    // One press reaches here from several readers (the app core's own, the guide window's page, Ctrl+Alt+Home, the phone),
+    // and a press that closes the guide must not be followed by a copy that opens it again (it "re-opened" instead of closing).
+    const t = Date.now();
+    if (t - lastGuideAt < 350 || t - overlayClosedAt < 350 || t - overlayOpenedAt < 350) return;
+    lastGuideAt = t;
     if (guard) guard.cancelExpect(); // whatever happens next is what you asked for
     // Watching something: stop there (your spot is saved) and come back with the guide open.
     // Watching something: it pauses and the guide opens over it; closing the guide carries on.
@@ -754,6 +767,9 @@ if (!app.requestSingleInstanceLock()) {
         if (!r.child) pidsIn(r.dir).then((pids) => { if (running === r && pids && !pids.length) endGame(r); });
         return; // no guide for this
       }
+      // The guide was just put away (or is up): Windows handing the screen to this window now isn't a reason to open the
+      // guide again (that was the second press "re-opening" it).
+      if (overlayShown() || Date.now() - overlayClosedAt < 2500) { setTimeout(updatePause, 150); return; }
       send('window:focus');
       setTimeout(updatePause, 150);
     });

@@ -1353,7 +1353,30 @@
     if (!opts.noScroll) ensureVisible(el, opts.instant);
     onFocusChanged(el, opts);
   }
+  // The Store and a game's page: the page scrolls up and down, and its rows (and the screenshots) sideways.
+  // Moving the highlight with the controller keeps it, and the heading above its row, in view.
+  function ensureVisibleStore(el, sv, instant) {
+    const rem = remPx(), behavior = instant || reduce() ? 'auto' : 'smooth';
+    const row = el.closest('.store-cards, .gd-shots');
+    if (row) {
+      const r = el.getBoundingClientRect(), c = row.getBoundingClientRect(), pad = 4 * rem;
+      let dx = 0;
+      if (r.left < c.left + pad) dx = r.left - (c.left + pad);
+      else if (r.right > c.right - pad) dx = r.right - (c.right - pad);
+      if (Math.abs(dx) > 1) row.scrollBy({ left: dx, behavior });
+    }
+    const r = el.getBoundingClientRect(), c = sv.getBoundingClientRect();
+    const head = row && row.previousElementSibling && /^H[1-3]$/.test(row.previousElementSibling.tagName) ? row.previousElementSibling : null;
+    const rTop = head ? head.getBoundingClientRect().top : r.top;
+    let dy = 0;
+    if (rTop < c.top + 2 * rem) dy = rTop - (c.top + 2 * rem);
+    else if (r.bottom > c.bottom - 4 * rem) dy = r.bottom - (c.bottom - 4 * rem);
+    if (dy < 0 && sv.scrollTop + dy < 10 * rem) dy = -sv.scrollTop; // near the top: all the way up, title and search bar too
+    if (Math.abs(dy) > 1) sv.scrollBy({ top: dy, behavior });
+  }
   function ensureVisible(el, instant) {
+    const sv = el.closest('.store-main, .gd');
+    if (sv) { ensureVisibleStore(el, sv, instant); return; }
     const sc = el.closest('.row, .hf-row, .fp-games, .content, .fb-list, .side, .flist, .gbody, .home-news, .fprof');
     if (!sc) return;
     const r = el.getBoundingClientRect(), c = sc.getBoundingClientRect();
@@ -4604,7 +4627,7 @@
       }
       case 'LT': return page('up');
       case 'RT': return page('down');
-      case 'HOME': if (!TVAPP) toggleGuide(!!S.playing); return;
+      case 'HOME': if (!TVAPP && !(OVERLAY && !layers.some((l) => l.isGuide))) toggleGuide(!!S.playing); return; // (the guide window never opens itself from here: the app core owns that, or it came back right after closing)
       default: return;
     }
   }
